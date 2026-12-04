@@ -346,11 +346,23 @@ body.exec{font-size:16px}
 .xl{font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px;white-space:nowrap;background:#20C99720;color:#2fd68f}.xl.b{background:#43D9C31a;color:var(--tq)}.xl.n{background:#94A3B81f;color:var(--mut)}
 .xbtn{background:var(--em);color:#06261c;border-radius:8px;padding:9px 14px;font-weight:600;font-size:14px;white-space:nowrap}
 @media(max-width:600px){.xr{grid-template-columns:44px minmax(0,1fr)}.xr>:last-child{grid-column:2;justify-self:start}.xs{width:44px;height:44px;font-size:15px}}
+.ln>.vtag,.ln>.utag,.ln>.aitag{align-self:start;justify-self:end}
+.qbox{width:min(760px,100%);display:flex;flex-direction:column;max-height:86vh}.qm{padding-top:6vh}
+.qhd{display:flex;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.qbody{overflow-y:auto;padding:6px 20px 16px}.qft{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line)}
+.qsec{border:0;padding:0;margin:14px 0 0}.qsec legend{font-weight:700;color:var(--tq);font-size:14px;padding:0;margin-bottom:4px}
+.qq{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.qq:last-child{border:0}.qt{font-size:15px;font-weight:500}
+.qq textarea,.qq input:not([type=checkbox]),.qq select{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;width:100%}
+.qrow{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}.qchips{display:flex;flex-wrap:wrap;gap:6px}
+.qtc{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);align-self:flex-start;cursor:pointer}.qtc input{width:16px;height:16px;accent-color:var(--amb)}
+.sbn{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;background:#163a37;border:1px solid #20C99744;border-radius:12px;padding:12px 16px;margin-bottom:14px;color:var(--ink);text-decoration:none}
+.sbn svg{width:22px;height:22px;fill:none;stroke:var(--em);stroke-width:1.7}.sbn small{display:block;color:var(--mut);font-size:13px}.sbn em{font-style:normal;color:var(--em);font-weight:600;white-space:nowrap}
+@media(max-width:600px){.qrow{grid-template-columns:minmax(0,1fr)}.sbn{grid-template-columns:minmax(0,1fr)}.sbn>span:first-child{display:none}}
 .brief{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px}
 </style>
 
 <section class="view" id="v-discovery">
-<div class="head"><div><span class="demo">Demonstration data · connectors simulated</span><h1>A few strategic whales, backed by evidence</h1><p>Find, research, score, brief and hand off: the steps are in the menu, and what needs you today is below. Collapsed cards open with the arrow.</p></div></div>
+<div class="head"><div><span class="demo">Demonstration data · connectors simulated</span><h1>A few strategic whales, backed by evidence</h1><div class="setupBanner"></div><p>Find, research, score, brief and hand off: the steps are in the menu, and what needs you today is below. Collapsed cards open with the arrow.</p></div></div>
 <div class="bento">
 <div class="s12" id="featHub"></div>
 <div class="card s5"><div class="ch"><h3>Today</h3><span class="mut tn" style="font-size:13px" id="dtodayn"></span></div><div id="dtoday"></div></div>
@@ -484,11 +496,32 @@ body.exec{font-size:16px}
 
 <section class="view" id="v-exec">
 <div class="head"><div><span class="demo">Demonstration data · fictional merchants</span><h1>Merchants for your review</h1></div></div>
+<div class="setupBanner"></div>
 <div id="featExec"></div>
 <div class="bento" style="margin-top:14px">
 <div class="card s5"><div class="ch"><h3>Needs your decision</h3></div><div id="xdec"></div></div>
 <div class="card s7"><div class="ch"><h3>Other strong merchants</h3><a class="go" href="#strategic">See all →</a></div><div id="xtop"></div></div>
 <div class="card s12"><div class="ch"><h3>Latest briefings</h3><a class="go" href="#briefs">All briefings →</a></div><div id="xbriefs" class="road"></div></div>
+</div>
+</section>
+<section class="view" id="v-setup">
+<div class="head"><div><span class="demo">Stays on this device · nothing is uploaded</span><h1>Discovery questionnaires</h1><p>From the Merchant Acquisition Discovery Pack. Answers configure the Hub the moment they're typed. Unknown answers can be ticked "to confirm" instead of guessed.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" id="qexp">Download answers</button><label class="btn sec" style="display:inline-flex;align-items:center;cursor:pointer">Load answers file<input type="file" id="qimp" accept=".json,application/json" hidden></label></div></div>
+<div class="bento" id="setupcards"></div>
+<div class="card" style="margin-top:14px"><div class="ch"><h3>Applied to the Hub</h3><span class="mut" style="font-size:12px">Updates live from Max's answers</span></div><div id="setupcfg"></div></div>
+<p class="mut" style="font-size:13px;margin:14px 0 0">Answers are saved in this browser only, because the Hub is a public demo page with no server. To share them, use Download answers and send the file to Nae, who loads it with Load answers file. <button class="go" id="qreset">Clear answers</button></p>
+</section>
+<section class="view" id="v-import">
+<div class="head"><div><span class="demo">Processed in your browser · nothing is uploaded</span><h1>Import leads</h1><p>Bring in Max's lead files (CSV, Excel, JSON or pasted rows). The Hub maps the columns, drops personal data such as emails and phone numbers, removes duplicates against the Hub and CRM, and lists every exception for review.</p></div></div>
+<div class="bento">
+<div class="card s5"><div class="ch"><h3>1. Choose the leads</h3></div>
+<div class="fgrid"><label>Where these leads came from<select id="impsrc"><option>Spreadsheet</option><option>Telegram</option><option>WhatsApp</option><option>Email</option><option>Salesforce export</option><option>Other</option></select></label><label>Date collected (if known)<input type="date" id="impdate"></label></div>
+<label class="btn" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Choose a file<input type="file" id="impfile" accept=".csv,.txt,.xlsx,.xls,.json" hidden></label>
+<label class="lbl" for="imptext">Or paste rows (first line = column headings, or one company per line)</label><textarea id="imptext" rows="4" placeholder="Company,Website,Country&#10;Acme Games,acme.example,Malta"></textarea>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" id="imppaste">Read pasted rows</button><button class="btn sec" id="impsample">Load sample file (fictional)</button></div><p class="msg" id="impmsg"></p>
+<p class="mut" style="font-size:13px;margin:0" id="impstat"></p><div><button class="go" id="impclear" hidden>Remove imported leads from this device</button></div></div>
+<div class="card s7"><div class="ch"><h3>2. Check columns and results</h3></div><div id="impmap"></div><div id="impinv"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="impgo" disabled>Add to the Hub</button><button class="btn sec" id="impexc" disabled>Download exception report</button></div></div>
 </div>
 </section>
 <section class="view" id="v-briefs">
@@ -500,6 +533,7 @@ body.exec{font-size:16px}
 
 </main></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
+<div class="pal qm" id="qm" hidden><div class="palbox qbox" role="dialog" aria-modal="true" aria-labelledby="qmt"><div class="qhd"><div><h2 id="qmt" style="font-size:22px"></h2><p class="mut" id="qms" style="margin:4px 0 0;font-size:14px"></p></div><button class="cbtn" id="qmx" aria-label="Close form"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="qbody" id="qmb"></div><div class="qft"><span id="qmp" style="font-size:13px" class="mut"></span><span class="msg" id="qmsg"></span><button class="btn" id="qmdone">Save and close</button></div></div></div>
 <div class="pal" id="pal" hidden><div class="palbox" role="dialog" aria-modal="true" aria-label="Search the Hub"><input id="palq" placeholder="Search merchants, pages and actions…" autocomplete="off" aria-label="Search"><div id="palr" role="listbox"></div><div class="palfoot">↑↓ to move · Enter to open · Esc to close</div></div></div>
 <div class="scrim" id="scrim" hidden></div>
 
@@ -509,9 +543,9 @@ intel:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',strategic:'<
 lab:'<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
 outreach:'<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',pipeline:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',signals:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
 reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'};
-const NAV=[["home","Home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["gear","Settings","settings"]];
+const NAV=[["home","Home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["setup","Questionnaires","setup"],["gear","Settings","settings"]];
 Object.assign(ICON,{discovery:'<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',dsearch:'<circle cx="10" cy="10" r="6"/><path d="m20 20-5.5-5.5M7.5 10h5M10 7.5v5"/>',sources:'<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>',webres:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/>',dsignals:'<path d="M4 18a8 8 0 0 1 16 0"/><path d="M8 18a4 4 0 0 1 8 0"/><circle cx="12" cy="18" r="1"/>',airesearch:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 12h4"/>',qualify:'<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20v-9"/>',usage:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',dmf:'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.3 0 2.5.3 3.5 1"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="m19.5 18.5 2 2"/>',sfh:'<path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'});
-Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings,ask:ICON.intel});
+Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings,ask:ICON.intel,setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'});
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -648,7 +682,7 @@ function profile(i){const m=M[i];if(!m)return;
  <div class="card ai"><div class="ch"><h3>AI research summary</h3><span class="aitag">AI-generated</span></div><p style="margin:0;font-size:14px">${esc(m.ai)}</p><p class="mut" style="margin:0;font-size:12px">This is a conclusion, not a fact. Check it before it goes into outreach.</p></div>
  <div class="card"><h3>Recommended next action</h3><p style="margin:0">${esc(m.next)}</p>
  <div><button class="btn" id="appr" ${can?"":"disabled"}>${m.approved?"Outreach approved":"Approve outreach"}</button></div>
- <small class="mut">${m.approved?"Approval logged (simulated). Nothing is sent from this prototype.":can?"A named human approval is required before any external contact.":"Only verified Tier A accounts awaiting approval can be approved."}</small></div>
+ <small class="mut">${m.approved?"Approval logged (simulated). Nothing is sent from this prototype.":can?(((window.KCFG||{}).approver)?"Approver: "+esc(window.KCFG.approver)+". ":"")+"A named human approval is required before any external contact.":"Only verified Tier A accounts awaiting approval can be approved."}</small></div>
  <div class="card"><h3>Decision maker</h3><p style="margin:0"><b>${esc(m.dm[0])}</b><br><span class="mut">${esc(m.dm[1])}</span><br><span style="font-size:13px">${esc(m.dm[2])}</span></p><span class="mut" style="font-size:12px">Fictional person</span></div>
  <div class="card"><h3>Relationship history</h3><div class="hist">${[...m.hist,...m.notes.map(n=>[n[0],"Analyst note: "+n[1]])].map(([d,t])=>`<div class="h-i">${esc(t)}<small>${esc(d)}</small></div>`).join('')}</div>
  <label class="lbl" for="note">Add a research note</label><textarea id="note" placeholder="What did you verify, and from which source?"></textarea><div><button class="btn sec" id="addn">Add note</button></div></div>
@@ -781,7 +815,7 @@ const DMK={5:[{role:"CFO",name:"Elena Brooks",title:"Chief Financial Officer",ur
 9:[{role:"CEO",name:"Ramon Ortiz",title:"Chief Executive Officer",url:N,src:"SEC EDGAR 10-K signatures (fictional)",srcUrl:"https://sec-filing.example/pelican-10k",verified:shiftD("2026-11-26"),conf:"H",method:"Public source"}]};
 const BRIEFS=[];
 const dqual=c=>{if(c.gate==="fail")return{pts:N,cov:0,t:"Disqualified"};let pts=0,ev=0;DWD.forEach(([k],i)=>{const v=c.e[k][0];if(v!=null){pts+=v/5*WT[i];ev+=WT[i];}});pts=Math.round(pts);
- let t=ev<60?"Insufficient":pts>=75?"A":pts>=55?"B":"C";if(c.ov)t=c.ov.t;return{pts,cov:ev,t};};
+ let t=ev<60?"Insufficient":pts>=75?"A":pts>=55?"B":"C";if(t==="A"&&(window.KCFG||{}).crypto==="Required"&&c.cry!=="Documented")t="B";if(c.ov)t=c.ov.t;return{pts,cov:ev,t};};
 const dTier=(t,long)=>t==="Insufficient"?'<span class="tier tC">Insufficient info</span>':t==="Disqualified"?'<span class="tier tDQ">Disqualified</span>':tierB(t)+(long?` <span class="mut" style="font-size:12px;white-space:nowrap">${TL[t]}</span>`:"");
 const KT=k=>`<span class="dtag d${k}">${{F:"Verified fact",I:"Inference",H:"Hypothesis",U:"Unknown"}[k]}</span>`;
 const SLAB={new:"New",saved:"Research queue",ai:"AI queue",researched:"Researched",promoted:"In Strategic CRM",merged:"Merged"};
@@ -878,7 +912,7 @@ function dSearch(){const f=fval(),lw=s=>s.toLowerCase();
  $('dcount').textContent=`${L.length} of ${liveDC().length} discovered companies`;
  $('dres').innerHTML=L.map(c=>{const q=dqual(c),canP=(q.t==="A"||q.t==="B")&&c.gate==="pass"&&c.status!=="promoted";return `<div class="rc"><div class="ch"><h3><a href="#c${c.id}" style="color:inherit">${esc(c.name)}</a></h3>${dTier(q.t)}</div>
  <span class="meta">${esc(c.ind)} · ${esc(c.hq)} · ${esc(c.model)} · MCC ${esc(c.mcc)}</span><span class="meta">${esc(c.domain)} · found via ${esc(c.src)} on ${c.found} · size ${esc(c.size)} · crypto ${esc(c.cry.toLowerCase())}</span>
- <span class="meta">Keywords: ${c.kw.map(esc).join(", ")}</span>
+ <span class="meta">Keywords: ${c.kw.map(esc).join(", ")}</span>${qtags(c)}
  <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px"><span>Score <b class="tn">${q.pts??"—"}</b></span><span>Evidenced <b class="tn">${q.cov}%</b></span><span>Eligibility <b>${c.gate==="pass"?"Pass":c.gate==="fail"?"Fail":"Pending"}</b></span><span>${SLAB[c.status]}</span></div>
  ${c.dup!=null?`<div class="dup">Possible duplicate of CRM record "${esc(M[c.dup].n)}" (name and domain match)</div>`:""}
  ${c.gloria?'<span class="vtag" style="align-self:flex-start">Assigned to Gloria for verification</span>':""}
@@ -1010,7 +1044,7 @@ $('ovcancel').onclick=()=>$('ovbox').hidden=true;
 
 const SFMAP=[["Company name","Account.Name"],["Website","Account.Website"],["Industry","Account.Industry"],["HQ country","Account.BillingCountry"],["Lead source","Account.AccountSource"],["Hub tier","Account.Kaskade_Tier__c"],["Qualification score","Account.Kaskade_Score__c"],["Evidence coverage %","Account.Kaskade_Evidence_Pct__c"],["Qualification notes","Account.Kaskade_Qualification_Notes__c"],["Evidence links","Account.Kaskade_Evidence_Links__c"],["Hub record ID","Account.Kaskade_Hub_Id__c (external ID)"],["Existing CRM match","Used for upsert: update, don't create"]];
 let SFSEL={};
-const sfCands=()=>liveDC().filter(c=>c.status==="promoted"||(c.gate==="pass"&&["A","B"].includes(dqual(c).t)));
+const sfCands=()=>liveDC().filter(c=>!c.dnc).filter(c=>c.status==="promoted"||(c.gate==="pass"&&["A","B"].includes(dqual(c).t)));
 function dSFH(){const L=sfCands();L.forEach(c=>{if(SFSEL[c.id]==null)SFSEL[c.id]=dqual(c).t==="A";});
  $('sftab').innerHTML=L.map(c=>{const m=crmMatch(c),q=dqual(c);return `<tr><td><input type="checkbox" data-sf="${c.id}" ${SFSEL[c.id]?"checked":""} aria-label="Include ${esc(c.name)}" style="width:20px;height:20px;accent-color:var(--em)"></td><td><a href="#c${c.id}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td>${dTier(q.t)}</td><td>${m>=0?`<span class="dup" style="padding:1px 6px">Matches "${esc(M[m].n)}": will update, not create</span>`:'<span class="vtag">No duplicate</span>'}</td><td>Kaskade Intelligence Hub · ${esc(c.src)}</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">No companies are ready yet.</td></tr>';
  $('sfmap').innerHTML=SFMAP.map(([a,b])=>`<tr><td>${a}</td><td><code style="font-size:12px;overflow-wrap:anywhere">${b}</code></td></tr>`).join('');sfBtns();}
@@ -1029,7 +1063,7 @@ function dUsage(){const t=AIU.filter(x=>x.d.startsWith(TD)),ti=t.reduce((a,x)=>a
  $('uk1').textContent=`${runsToday()} / 25`;$('uk2').textContent=`${ti.toLocaleString()} / ${to.toLocaleString()}`;$('uk3').textContent=fmtCost(cst);$('uk3d').textContent=cst==null?"Enter token prices to estimate":"From your token prices";
  $('uk4').textContent=Math.round(AIU.filter(x=>x.cache).length/Math.max(1,AIU.length)*100)+"%";
  const fr=SRC.filter(s=>s[1]==="Free"),pd=SRC.filter(s=>s[1]!=="Free");
- $('ufp').innerHTML=`<div><b class="tn">${fr.length}</b> free · <b class="tn">${pd.length}</b> restricted or paid</div>`+SRC.map(s=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(s[0].replace(/ \(.*\)/,""))}</span><span class="cost c${s[1]}">${s[1]}</span></div>`).join('');
+ $('ufp').innerHTML=`${(window.KCFG||{}).cap?`<div class="vtag" style="align-self:flex-start">Max's approved budget: $${window.KCFG.cap}/month</div>`:""}<div><b class="tn">${fr.length}</b> free · <b class="tn">${pd.length}</b> restricted or paid</div>`+SRC.map(s=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(s[0].replace(/ \(.*\)/,""))}</span><span class="cost c${s[1]}">${s[1]}</span></div>`).join('');
  SRC.find(s=>s[0]==="Claude API")[6]=runsToday();
  $('ubars').innerHTML=SRC.filter(s=>s[7]).map(s=>{const p=s[6]/s[7]*100;return `<div class="rowbar" style="grid-template-columns:190px minmax(0,1fr) 70px"><span>${esc(s[0])}</span><div class="meter"><i style="width:${p}%;background:${p>80?"var(--amb)":"var(--em)"}"></i></div><span class="tn num">${s[6]}/${s[7]}</span></div>`}).join('');
  $('ujobs').innerHTML=JOBS.map(j=>`<tr><td class="tn" style="white-space:nowrap">${esc(j[0])}</td><td>${esc(j[1])}</td><td>${esc(j[2])}</td><td>${j[3]==="Failed"?'<span class="conf cL">Failed</span>':'<span class="vtag">Completed</span>'}</td><td class="num">${j[4]}</td></tr>`).join('');
@@ -1045,7 +1079,7 @@ function cprof(id){const c=byId(id);if(!c)return;const q=dqual(c),r=repOf(c),w=c
  const fact=(lab,val,k,src)=>`<div class="fact"><div class="lbl">${lab} ${KT(k)}</div>${esc(val)}${src?`<small class="mut" style="display:block;font-size:12px;overflow-wrap:anywhere">${esc(src)}</small>`:""}</div>`;
  const fin=repF(c,"Estimated transaction potential");
  $('cprof').innerHTML=`<button class="back" data-go="dsearch">← Discovery Engine</button>
- <div class="head"><div><span class="demo">Demonstration record · fictional company</span><h1>${esc(c.name)} ${dTier(q.t,1)}</h1><p>${esc(c.domain)} · found via ${esc(c.src)} on ${c.found} · ${SLAB[c.status]}${c.dup!=null&&c.status!=="merged"?` · possible duplicate of CRM record "${esc(M[c.dup].n)}"`:""}</p></div>
+ <div class="head"><div><span class="demo">${c.imported?"Imported lead · stored on this device only":"Demonstration record · fictional company"}</span><h1>${esc(c.name)} ${dTier(q.t,1)}</h1><div style="margin-top:8px">${qtags(c)}</div><p>${esc(c.domain)} · found via ${esc(c.src)} on ${c.found} · ${SLAB[c.status]}${c.dup!=null&&c.status!=="merged"?` · possible duplicate of CRM record "${esc(M[c.dup].n)}"`:""}</p></div>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" data-agent="${c.id}">Open in AI Research Agent</button>${c.crm!=null?`<a class="btn sec" href="#m${c.crm}" style="text-decoration:none;display:inline-flex;align-items:center">Open CRM record</a>`:""}</div></div>
  <div class="prof"><div style="display:flex;flex-direction:column;gap:14px">
  <div class="card"><h3>Company overview</h3><p style="margin:0">${esc(r?repF(c,"Business overview")?.[1]||"":wf("Company description")?.[2]||"Not yet researched. Investigate the public website or run AI research.")}</p></div>
@@ -1060,7 +1094,7 @@ function cprof(id){const c=byId(id);if(!c)return;const q=dqual(c),r=repOf(c),w=c
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="genb">${c.brief?"Regenerate Merchant Briefing":"Generate Merchant Briefing"}</button>${c.brief?'<button class="btn sec" id="copyb">Copy briefing</button>':""}</div><span class="msg" id="bmsg"></span></div>
  <div class="card"><div class="ch"><h3>Qualification score</h3><span class="tn" style="font-size:22px;font-weight:600">${q.pts??"—"}<span class="mut" style="font-size:13px"> / 100 · ${q.cov}% evidenced</span></span></div>
  ${DWD.map(([k,l],i)=>{const[v,cf]=c.e[k];return `<div class="dim"><span>${l.split(" ").slice(0,2).join(" ")} <span class="mut">· ${WT[i]}</span></span><div class="track"><i style="width:${(v??0)*20}%;background:${v==null?"var(--line)":cf==="L"?"var(--red)":cf==="M"?"var(--tq)":"var(--em)"}"></i></div><b class="tn num">${v==null?"—":v+"/5"}</b>${v==null?'<span class="conf mut">None</span>':confB(cf)}</div>`}).join('')}
- <div><button class="btn sec sm" data-qgo="${c.id}">Full breakdown in Whale Scoring</button></div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" data-qgo="${c.id}">Full breakdown in Whale Scoring</button><button class="btn sm" data-qopen="gloria" data-cid="${c.id}">Gloria: validate this merchant</button></div></div>
  <div class="card"><div class="ch"><h3>Decision-makers</h3><button class="go" data-dmgo="${c.id}">Decision Maker Finder →</button></div>${D.length?D.map(p=>line(`${p.name||"Name not sourced"} · ${p.title}`,p.method==="Public source"&&p.conf==="H"?"F":"I",`${p.src} · verified ${p.verified}`)).join(''):line("No decision-makers identified yet. Roles to research: CFO, Head of Payments.","U","")}</div>
  <div class="card"><h3>Missing information</h3>${miss.map(([k,v])=>line(`${k}: ${v}`,"U","")).join('')||line("No major gaps.","I","")}</div>
  <div class="card"><h3>Recommended next steps</h3>${line(nextAct(c),"I","")}${c.status!=="promoted"&&c.gate==="pass"&&["A","B"].includes(q.t)?line("Eligible for promotion to the Strategic CRM after human approval.","I",""):""}</div>
@@ -1079,20 +1113,21 @@ const RENDER={overview,intel,strategic,people,outreach,pipeline,signals,discover
 RENDER.overview=()=>{overview();featured("featCrm");};
 
 /* Journey navigation, sub-pages, Today, briefings, command search */
-const GROUP={exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
-const SUBS={research:[["airesearch","AI agent"],["webres","Website"]],score:[["qualify","Whale scoring"],["lab","CRM scorecard"]],handoff:[["sfh","Salesforce"],["outreach","Outreach approvals"],["pipeline","Pipeline"]],accounts:[["intel","All accounts"],["strategic","Strategic"],["overview","Summary"]],signals:[["dsignals","Signal feed"],["crmsignals","CRM signals"]],people:[["dmf","Role map"],["people","CRM contacts"]],gear:[["settings","Settings"],["sources","Connectors"],["usage","Developer Mode"],["reports","Reports & questions"]]};
+const GROUP={setup:"setup",import:"find",exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
+const SUBS={find:[["dsearch","Discovery Engine"],["import","Import leads"]],research:[["airesearch","AI agent"],["webres","Website"]],score:[["qualify","Whale scoring"],["lab","CRM scorecard"]],handoff:[["sfh","Salesforce"],["outreach","Outreach approvals"],["pipeline","Pipeline"]],accounts:[["intel","All accounts"],["strategic","Strategic"],["overview","Summary"]],signals:[["dsignals","Signal feed"],["crmsignals","CRM signals"]],people:[["dmf","Role map"],["people","CRM contacts"]],gear:[["settings","Settings"],["sources","Connectors"],["usage","Developer Mode"],["reports","Reports & questions"]]};
 const readyBrief=()=>liveDC().filter(c=>!c.brief&&c.gate==="pass"&&["A","B"].includes(dqual(c).t));
 function navCounts(){return{find:liveDC().filter(c=>c.status==="new").length,research:liveDC().filter(c=>c.status==="saved"||c.status==="ai").length,score:liveDC().filter(c=>dqual(c).t==="Insufficient").length,briefs:readyBrief().length,handoff:M.filter(m=>m.st===3&&!m.approved&&m.tier==="A").length,people:liveDC().filter(c=>["A","B"].includes(dqual(c).t)&&!(DMK[c.id]||[]).some(d=>d.name)).length};}
-const XNAV=[["home","Home","home"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["ask","Search","search"]];
+const XNAV=[["home","Home","home"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["setup","Questionnaire","setup"],["ask","Search","search"]];
 const isExec=()=>document.body.classList.contains("exec");
 function renderNav(g){const n=isExec()?{}:navCounts();$('nav').innerHTML=(isExec()?XNAV:NAV).map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
 function renderSub(g,v){const S=isExec()?null:SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
 const TI={verify:'<path d="M5 12.5 10 17l9-10"/>',ai:ICON.airesearch,brief:ICON.briefs,dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',follow:'<path d="M4 12h12M12 6l6 6-6 6"/>',person:ICON.people};
 function todayItems(){const T=[];
- M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved).forEach(m=>T.push(["verify",`Approve outreach for ${m.n}`,"Verified Tier A, draft waiting","#m"+m.i,"Review"]));
+ M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved&&!m.dnc).forEach(m=>T.push(["verify",`Approve outreach for ${m.n}`,"Verified Tier A, draft waiting","#m"+m.i,"Review"]));
  M.filter(m=>/follow up/i.test(m.next)).forEach(m=>T.push(["follow",`Follow up with ${m.n}`,m.next,"#m"+m.i,"Open"]));
  liveDC().filter(c=>c.status==="ai").forEach(c=>T.push(["ai",`Run AI research on ${c.name}`,"You selected it; nothing runs until you trigger it","#airesearch","Research",c.id]));
- readyBrief().slice(0,2).forEach(c=>T.push(["brief",`Brief Max on ${c.name}`,`${TL[dqual(c).t]} · no briefing yet`,"#c"+c.id,"Brief"]));
+ liveDC().filter(c=>c.readyMax&&!c.dnc).forEach(c=>T.push(["verify",`Max to review ${c.name}`,"Gloria marked it ready for Max","#c"+c.id,"Open"]));
+ readyBrief().filter(c=>!c.dnc).slice(0,2).forEach(c=>T.push(["brief",`Brief Max on ${c.name}`,`${TL[dqual(c).t]} · no briefing yet`,"#c"+c.id,"Brief"]));
  liveDC().filter(c=>c.dup!=null).forEach(c=>T.push(["dup",`Review possible duplicate: ${c.name}`,`Matches CRM record ${M[c.dup].n}`,"#dsearch","Review"]));
  return T;}
 function renderToday(){const T=todayItems();$('dtodayn').textContent=T.length?`${T.length} to do`:"";
@@ -1103,13 +1138,193 @@ function dBriefs(){$('brlist').innerHTML=BRIEFS.map(b=>{const c=byId(b.id);retur
 const PLAIN={A:["Strong fit",""],B:["Possible fit","b"],C:["Nurture","n"],Insufficient:["Needs research","n"],Disqualified:["Not eligible","n"],DQ:["Not eligible","n"]};
 const xl=t=>`<span class="xl ${PLAIN[t][1]}">${PLAIN[t][0]}</span>`;
 function dExec(){featured("featExec");
- const D=[...M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved).map(m=>[`Approve outreach to ${m.n}`,"Verified strong fit. A draft message is waiting.","#m"+m.i,"Review"]),
-  ...liveDC().filter(c=>dqual(c).t==="A"&&c.status!=="promoted"&&c.dup==null&&c.id!==FEAT).map(c=>[`Decide whether to pursue ${c.name}`,useCase(c),"#c"+c.id,"Review"])];
- $('xdec').innerHTML=D.slice(0,4).map(([t,d,h,b])=>`<a class="xr" href="${h}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="xbtn">${b}</span></a>`).join('')||'<p class="mut" style="margin:0">Nothing needs your decision right now.</p>';
+ const D=[...M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved&&!m.dnc).map(m=>[`Approve outreach to ${m.n}`,"Verified strong fit. A draft message is waiting.","#m"+m.i,"Review"]),
+  ...liveDC().filter(c=>dqual(c).t==="A"&&c.status!=="promoted"&&c.dup==null&&!c.dnc&&c.id!==FEAT).map(c=>[`Decide whether to pursue ${c.name}`,useCase(c),"#c"+c.id,"Review"])];
+ D.unshift(...liveDC().filter(c=>c.readyMax&&!c.dnc).map(c=>[`Review ${c.name}`,"Gloria validated it and marked it ready for your review.","#c"+c.id,"Review"]));$('xdec').innerHTML=D.slice(0,4).map(([t,d,h,b])=>`<a class="xr" href="${h}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="xbtn">${b}</span></a>`).join('')||'<p class="mut" style="margin:0">Nothing needs your decision right now.</p>';
  const L=[...M.filter(m=>!m.dq).map(m=>({n:m.n,sc:m.score,t:m.tier,r:m.next,h:"#m"+m.i})),...liveDC().filter(c=>c.status!=="promoted"&&c.dup==null&&c.id!==FEAT&&["A","B"].includes(dqual(c).t)).map(c=>({n:c.name,sc:dqual(c).pts,t:dqual(c).t,r:useCase(c),h:"#c"+c.id}))].sort((a,b)=>(b.sc??0)-(a.sc??0)).slice(0,5);
  $('xtop').innerHTML=L.map(x=>`<a class="xr" href="${x.h}"><span class="xs">${x.sc??"—"}</span><span><b>${esc(x.n)}</b><small>${esc(x.r)}</small></span>${xl(x.t)}</a>`).join('');
  $('xbriefs').innerHTML=BRIEFS.slice(0,3).map(b=>{const c=byId(b.id);return `<a href="#c${c.id}" class="mod" style="text-decoration:none"><b>${esc(c.name)}</b><span>${esc(c.brief.lines[1][1])}</span><em>Read briefing →</em></a>`}).join('')||'<p class="mut" style="margin:0">No briefings yet.</p>';}
 RENDER.exec=dExec;
+
+/* ===== DISCOVERY PACK: questionnaires, live configuration, lead import ===== */
+const INDS=["Gaming","E-commerce","Travel","Digital services","Marketplaces","Subscriptions","B2B wholesale","Logistics","Hospitality","Events"];
+const INDRX={"Gaming":/gaming|esport/i,"E-commerce":/e-?commerce|retail/i,"Travel":/travel/i,"Digital services":/digital/i,"Marketplaces":/marketplace/i,"Subscriptions":/subscription|membership/i,"B2B wholesale":/wholesale/i,"Logistics":/logistic|freight/i,"Hospitality":/hotel|hospitality/i,"Events":/event|ticket/i};
+const QS={
+max:{title:"Information request for Max",who:"Max",sub:"Business and product parameters. Leave anything unknown ticked as \"to confirm\". Never type passwords here.",sections:[
+ ["A","Existing lead data and access",[["A1","Send the current lead files in their original formats (Excel, CSV or authorised exports). Where did each file come from, and roughly when was it collected?","t","Upload the files themselves in Find → Import leads."],["A2","Which records came from Telegram, WhatsApp, email, spreadsheets, Salesforce or other sources?","t","Don't include passwords or personal account credentials."],["A3","Should Salesforce be used? Which workspace, and who can authorise access?","t"],["A4","Where are the current customer, prospect, lost-opportunity and active-conversation lists?","t"],["A5","Records that must not be contacted, researched further or imported","list","One company name or website per line. Applied instantly as do-not-contact."]]],
+ ["B","Ideal merchant profile",[["B1","Priority merchant industries: pick up to three, in priority order","chips"],["B1o","Other priority industries not listed","line"],["B2","Most attractive business models, and models Kaskade cannot or will not support","t"],["B3","Minimum desirable monthly processing volume","money","Shown in the scoring criteria."],["B4","Relevant payment types, currencies, transaction sizes, settlement needs and corridors","t"],["B5","Countries and jurisdictions Kaskade can onboard and serve today","list","One per line. Sets each merchant's eligibility instantly."],["B5x","Restricted or excluded countries and jurisdictions","list","One per line. Merchants here become Disqualified."],["B6","Existing crypto payments are…","sel",["Required","Preferred","Optional","Irrelevant"]],["B6b","Which digital-asset use cases are supported?","t"],["B7","What makes an account a clear Tier A priority?","t"]]],
+ ["C","Product, commercial and onboarding fit",[["C1","What payment problems does Kaskade solve particularly well? What are its strongest differentiators?","t"],["C2","Which payment methods, currencies, assets, settlement options, integrations and transaction types are supported today?","t"],["C3","Technical integration requirements, typical implementation effort and onboarding timeline","t"],["C4","Underwriting, KYB/KYC, AML, sanctions, licensing and risk requirements. Who makes the final eligibility decision?","t"],["C5","Minimum commercial requirements, pricing model, fees and deal-breakers","t"],["C6","What evidence is needed before Kaskade can estimate processing potential or confirm fit?","t"]]],
+ ["D","Sales process and ownership",[["D1","Who approves a target account before outreach?","line","Shown on every outreach approval."],["D1b","Who owns the relationship after introduction?","line"],["D2","What counts as a validated opportunity, a sales-qualified opportunity and an activated merchant?","t"],["D3","Preferred handoff from Nae to Gloria to Max","t"],["D4","Approved outreach channels and messaging. Are warm introductions preferred?","t"],["D5","How should lead source, ownership, prior contact, attribution and follow-ups be recorded?","t"],["D6","Who gives feedback on rejected or accepted leads, and how quickly?","t"]]],
+ ["E","Decisions and materials",[["E3","Approved product, pricing, onboarding, compliance and technical documents that can be shared for qualification","t"],["E4","Confirm the Salesforce or spreadsheet workflow and the authorised access method","t"],["E5","Monthly spending cap for paid research tools and APIs (USD)","num","Shown in Developer Mode."],["E5b","Who can approve paid research tools and API usage?","line"],["E6","Deferred-compensation arrangement: confirmed in writing? Notes","t"]]]]},
+nae:{title:"Questionnaire for Nae",who:"Nae",sub:"Intelligence Hub and acquisition operations.",sections:[
+ ["A","Data intake and quality",[["A1","Which file formats and sources have been received? Are the originals preserved?","t"],["A2","Which fields are essential for a usable company record?","t"],["A3","How will duplicates, aliases, subsidiaries, parent companies and domain changes be matched?","t"],["A4","Which records need manual review because company identity is uncertain?","t"],["A5","Which sensitive or unnecessary personal data should be excluded from ingestion?","t"]]],
+ ["B","Research and evidence",[["B1","Which approved public sources will be used for identity, financial disclosures, news, technology clues and signals?","t"],["B2","What evidence is enough to mark a finding as verified? What stays an inference or unknown?","t"],["B3","How will source URLs, publication dates, retrieval dates and confidence be stored?","t"],["B4","Which research steps can be automated safely, and which need manual review?","t"],["B5","Data-source terms, commercial-use restrictions, rate limits and retention requirements","t"]]],
+ ["C","Qualification and reporting",[["C1","Which fields and weights will Max approve for each tier?","t"],["C2","How will missing evidence affect the score? Can a reviewer override with a recorded reason?","t"],["C3","What weekly report should Max receive?","t"],["C4","Agreed definition of a qualified lead and a qualified merchant opportunity","t"],["C5","What will the three-day ingestion milestone deliver, and what is outside its scope?","t"]]],
+ ["D","Security, tools and delivery",[["D1","Where will the production database live, who owns the account, and who can access it?","t"],["D2","Are merchant records kept out of public repositories, demos and personal portfolio deployments?","t"],["D3","Which API keys, integrations and paid tools are approved? Who pays providers directly?","t"],["D4","Approved monthly research budget and per-tool spending limit","t"],["D5","Backup, access-control, audit-log and deletion requirements","t"]]]]},
+gloria:{title:"Merchant validation (Gloria)",who:"Gloria",sub:"One form per merchant. The outcome updates the Hub immediately.",perCompany:true,sections:[
+ ["A","Merchant and business legitimacy",[["A1","Does the company operate a real, active business? What reliable evidence supports this?","t"],["A2","Are the legal entity, trading name, website and operating jurisdiction clear?","t"],["A3","Subsidiaries, parent entities, brands or regional entities that affect who to approach","t"],["A4","Reputation, fraud, sanctions, regulatory or business-model concerns that need escalation","t"]]],
+ ["B","Payment fit and need",[["B1","What payment problem might this merchant have, and what evidence supports it?","t"],["B2","Relevant payment methods, currencies, settlement requirements and cross-border flows","t"],["B3","Crypto or digital-asset acceptance: verified, inferred or none?","sel",["Verified","Inferred only","None found","Unknown"]],["B4","Processing volume information is…","sel",["Public","Merchant-provided","Estimated","Unknown"]],["B5","What must Max or Kaskade's product/compliance team confirm before calling it eligible?","t"]]],
+ ["C","Decision-maker and relationship mapping",[["C1","Which role most likely owns the payment decision?","sel",["CEO","CFO","COO","Head of Payments","Head of Treasury","Other"]],["C2","Is the identified person currently employed there, in the relevant role?","t"],["C3","Existing Kaskade relationship, mutual contact, previous approach or warm-introduction path?","t"],["C4","Best permitted and appropriate route for an introduction","t"],["C5","Signs this is the wrong contact, or that another stakeholder must be involved","t"]]],
+ ["D","Validation outcome",[["D1","Validation outcome","sel",["Validated","Needs more research","Disqualified","Ready for Max's review"],"Applied to the Hub immediately."],["D2","What evidence supports the decision?","t"],["D3","What unanswered questions remain?","t"],["D4","Recommended next action, and who owns it","t"],["D5","Feedback for Nae to improve future qualification","t"]]]]},
+joint:{title:"Joint working session",who:"Max, Nae and Gloria",sub:"Questions to answer together.",sections:[
+ ["J","Agree together",[["J1","What exactly makes a Tier A merchant for Kaskade?","t"],["J2","Mandatory disqualifiers, restricted industries and excluded jurisdictions","t"],["J3","What evidence is required before a merchant is presented to Max?","t"],["J4","The agreed handoff: Nae researches, Gloria validates, Max approves and handles commercial engagement?","t"],["J5","How will existing relationships and duplicate outreach be prevented?","t"],["J6","Expected outputs after the first three days of data ingestion","t"],["J7","Weekly operating cadence and reporting format","t"],["J8","Who can approve research tools, paid APIs, outreach and changes to qualification criteria?","t"]]]]}};
+let QA={max:{},nae:{},joint:{},gloria:{}};
+try{const s=JSON.parse(localStorage.getItem('kx-q')||'null');if(s)QA=Object.assign(QA,s);}catch(e){}
+const qsave=()=>{try{localStorage.setItem('kx-q',JSON.stringify(QA));}catch(e){}};
+const qList=v=>(v||"").split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
+const CAL={"us":"united states","usa":"united states","u.s.":"united states","united states of america":"united states","uk":"united kingdom","gb":"united kingdom","great britain":"united kingdom","england":"united kingdom","uae":"united arab emirates","ph":"philippines","sg":"singapore","au":"australia","ca":"canada","mx":"mexico","jp":"japan","co":"colombia"};
+const cn=s=>{const x=String(s||"").toLowerCase().trim();return CAL[x]||x;};
+const cleanDom=s=>String(s||"").toLowerCase().trim().replace(/^https?:\/\//,"").replace(/^www\./,"").split(/[\/?#\s]/)[0];
+const qAll=k=>QS[k].sections.flatMap(s=>s[2]);
+const qDone=(k,ans)=>qAll(k).filter(([id])=>{const a=(ans||QA[k])[id];return a&&(a.tc||(Array.isArray(a.v)?a.v.length:a.v&&(typeof a.v!=="object"||a.v.a)));}).length;
+const CRIT0={...CRIT};
+function isPri(c){const K=window.KCFG||{};return(K.industries||[]).some(i=>INDRX[i]&&INDRX[i].test(c.ind+" "+c.model))||(K.other||[]).some(o=>new RegExp(o.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(c.ind));}
+function qtags(c){const t=[];if(isPri(c))t.push('<span class="vtag">Priority industry</span>');if(c.dnc)t.push('<span class="conf cL" style="font-weight:600">Do not contact</span>');if(c.val)t.push(`<span class="aitag">Gloria: ${esc(c.val)}</span>`);if(c.imported)t.push('<span class="utag">Imported lead</span>');return t.length?`<span style="display:inline-flex;gap:6px;flex-wrap:wrap;vertical-align:middle">${t.join("")}</span>`:"";}
+function applyConfig(){const a=QA.max,g=id=>a[id]?.v;
+ const K={industries:g("B1")||[],other:qList(g("B1o")),minVol:g("B3"),supported:qList(g("B5")),excluded:qList(g("B5x")),crypto:g("B6")||"",dnc:qList(g("A5")),approver:(g("D1")||"").trim(),cap:parseFloat(g("E5"))||0,tierA:(g("B7")||"").trim()};window.KCFG=K;
+ const sup=K.supported.map(cn),exc=K.excluded.map(cn);
+ DC.forEach(c=>{if(c.gate0===undefined)c.gate0=c.gate;const C=cn(c.ctry);c.gate=c.gate0==="fail"?"fail":exc.includes(C)?"fail":sup.length?(sup.includes(C)?"pass":"pending"):c.gate0;
+  c.dnc=K.dnc.some(x=>norm(x)===norm(c.name)||(c.domain&&cleanDom(x)===c.domain));});
+ M.forEach(m=>{m.dnc=K.dnc.some(x=>norm(x)===norm(m.n));});
+ CRIT.tx=CRIT0.tx+(K.minVol&&K.minVol.a?` Kaskade's floor: ${K.minVol.a} ${K.minVol.c||"USD"} per month (from Max).`:"");
+ CRIT.crypto=CRIT0.crypto+(K.crypto?` Max: crypto is ${K.crypto.toLowerCase()}.`:"")+(K.crypto==="Required"?" Without documented crypto, a merchant can't be Tier A.":"");
+ Object.entries(QA.gloria).forEach(([cid,ans])=>{const c=byId(+cid);if(!c)return;const o=ans.D1?.v||"";const prev=c.val;c.val=o||null;
+  if(o==="Disqualified"){if(!c.ov||c.ov.t!=="Disqualified"){const from=dqual(c).t;c.ov={t:"Disqualified",note:"Gloria's validation: "+(ans.D2?.v||"disqualified")};c.ovh.push({d:nowT(),from,to:"Disqualified",note:c.ov.note});}}
+  else if(c.ov&&c.ov.note.startsWith("Gloria's validation")){c.ov=null;}
+  c.readyMax=o==="Ready for Max's review";if(o==="Validated"||c.readyMax)c.gloria=true;
+  if(o&&o!==prev&&applyConfig.live)hlog(c.id,`Gloria's validation: ${o}`);});}
+function refreshBehind(){const h=location.hash.slice(1),pc=/^c(\d+)$/.exec(h),pm=/^m(\d+)$/.exec(h);if(pc&&byId(+pc[1]))cprof(+pc[1]);else if(pm&&M[+pm[1]])profile(+pm[1]);else{const v=document.querySelector('.view.on')?.id.slice(2);if(v&&RENDER[v])RENDER[v]();}
+ const g=GROUP[document.querySelector('.view.on')?.id.slice(2)]||"home";renderNav(g);setupBanner();}
+
+/* Popup form */
+let QF={k:null,cid:null};
+function qOpen(k,cid){QF={k,cid:cid??null};const F=QS[k];$('qmt').textContent=F.title;$('qms').textContent=F.sub;$('qm').hidden=false;qRender();setTimeout(()=>$('qmb').querySelector('select,textarea,input')?.focus(),30);}
+function qAns(){const F=QS[QF.k];if(F.perCompany){if(QF.cid==null)return null;return QA.gloria[QF.cid]=QA.gloria[QF.cid]||{};}return QA[QF.k];}
+function qRender(){const F=QS[QF.k],ans=qAns();let h="";
+ if(F.perCompany){h+=`<label class="qq"><span class="qt">Merchant to validate</span><select id="qcid" class="sel"><option value="">Choose a merchant…</option>${liveDC().map(c=>`<option value="${c.id}" ${c.id===QF.cid?"selected":""}>${esc(c.name)}${QA.gloria[c.id]?.D1?.v?" · "+esc(QA.gloria[c.id].D1.v):""}</option>`).join('')}</select></label>`;if(!ans){$('qmb').innerHTML=h;$('qmp').textContent="";return;}}
+ h+=F.sections.map(([sid,st,qs])=>`<fieldset class="qsec"><legend>${sid}. ${esc(st)}</legend>${qs.map(([id,t,ty,ex,hint])=>{const a=ans[id]||{},v=a.v,o=Array.isArray(ex)?ex:null,hn=typeof ex==="string"?ex:hint;let inp="";
+  if(ty==="t")inp=`<textarea data-q="${id}" rows="3">${esc(v||"")}</textarea>`;
+  else if(ty==="line")inp=`<input data-q="${id}" value="${esc(v||"")}" autocomplete="off">`;
+  else if(ty==="list")inp=`<textarea data-q="${id}" rows="4" placeholder="One per line">${esc(v||"")}</textarea>`;
+  else if(ty==="num")inp=`<input data-q="${id}" inputmode="decimal" value="${esc(v||"")}" placeholder="e.g. 200">`;
+  else if(ty==="money")inp=`<div class="qrow"><input data-q="${id}" data-part="a" inputmode="decimal" value="${esc(v?.a||"")}" placeholder="Amount, e.g. 500000"><select data-q="${id}" data-part="c" class="sel">${["USD","EUR","GBP","PHP","Other"].map(x=>`<option ${(v?.c||"USD")===x?"selected":""}>${x}</option>`).join('')}</select></div>`;
+  else if(ty==="sel")inp=`<select data-q="${id}" class="sel"><option value="">Not answered</option>${o.map(x=>`<option ${v===x?"selected":""}>${esc(x)}</option>`).join('')}</select>`;
+  else if(ty==="chips"){const L=v||[];inp=`<div class="qchips">${INDS.map(x=>{const i=L.indexOf(x);return `<button type="button" class="chip" data-chip="${id}" data-v="${esc(x)}" aria-pressed="${i>=0}">${i>=0?`<b class="tn">${i+1}</b> `:""}${esc(x)}</button>`}).join('')}</div>`;}
+  return `<div class="qq"><span class="qt">${esc(t)}</span>${hn?`<small class="mut">${esc(hn)}</small>`:""}${inp}<label class="qtc"><input type="checkbox" data-tc="${id}" ${a.tc?"checked":""}> To confirm</label></div>`}).join('')}</fieldset>`).join('');
+ $('qmb').innerHTML=h;qProg();}
+function qProg(){const ans=qAns();const n=ans?qDone(QF.k,ans):0,T=qAll(QF.k).length;$('qmp').innerHTML=`<b class="tn">${n}</b> of ${T} answered or marked to confirm`;}
+function qSet(id,val){const ans=qAns();if(!ans)return;ans[id]=Object.assign(ans[id]||{},{v:val});qCommit();}
+function qCommit(){qsave();applyConfig();refreshBehind();qProg();$('qmsg').textContent="Saved · applied to the Hub";clearTimeout(qCommit.t);qCommit.t=setTimeout(()=>$('qmsg').textContent="",1800);}
+$('qmb').addEventListener('input',e=>{const el=e.target;if(el.dataset.q){if(el.dataset.part){const ans=qAns(),cur=(ans[el.dataset.q]?.v)||{};cur[el.dataset.part]=el.value;qSet(el.dataset.q,{...cur});}else qSet(el.dataset.q,el.value);}});
+$('qmb').addEventListener('change',e=>{const el=e.target;if(el.id==="qcid"){QF.cid=el.value?+el.value:null;qRender();return;}
+ if(el.dataset.tc){const ans=qAns();ans[el.dataset.tc]=Object.assign(ans[el.dataset.tc]||{},{tc:el.checked});qCommit();}
+ else if(el.tagName==="SELECT"&&el.dataset.q&&!el.dataset.part)qSet(el.dataset.q,el.value);});
+$('qmb').addEventListener('click',e=>{const b=e.target.closest('[data-chip]');if(!b)return;const ans=qAns(),id=b.dataset.chip,L=[...(ans[id]?.v||[])],x=b.dataset.v,i=L.indexOf(x);if(i>=0)L.splice(i,1);else{if(L.length>=3){$('qmsg').textContent="Pick up to three. Remove one first.";return;}L.push(x);}qSet(id,L);qRender();});
+const qClose=()=>{$('qm').hidden=true;refreshBehind();};
+$('qmx').onclick=qClose;$('qmdone').onclick=qClose;$('qm').addEventListener('click',e=>{if(e.target.id==="qm")qClose();});
+document.addEventListener('keydown',e=>{if(e.key==="Escape"&&!$('qm').hidden)qClose();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qopen]');if(b){e.preventDefault();qOpen(b.dataset.qopen,b.dataset.cid?+b.dataset.cid:null);}});
+
+/* Setup page */
+function dSetup(){const card=(k,desc)=>{const T=qAll(k).length,n=qDone(k);const p=Math.round(n/T*100);return `<div class="card s6"><div class="ch"><h3>${esc(QS[k].title)}</h3><span class="mut tn" style="font-size:13px">${n}/${T}</span></div><p style="margin:0;font-size:14px" class="mut">${desc}</p><div class="meter"><i style="width:${p}%;background:var(--em)"></i></div><div><button class="btn" data-qopen="${k}">${n?"Continue":"Open form"}</button></div></div>`;};
+ const gl=Object.entries(QA.gloria).filter(([,a])=>a.D1?.v);
+ const K=window.KCFG||{},L=liveDC();
+ const sup=K.supported?.length,cnt=g=>L.filter(c=>c.gate===g).length;
+ $('setupcards').innerHTML=card("max","For Max: lead data, ideal merchant profile, product fit, sales process and approvals. His answers configure the Hub.")+card("nae","For Nae: data intake, evidence rules, qualification, reporting and security.")+
+  `<div class="card s6"><div class="ch"><h3>${esc(QS.gloria.title)}</h3><span class="mut tn" style="font-size:13px">${gl.length} validated</span></div><p style="margin:0;font-size:14px" class="mut">For Gloria: one validation form per merchant. "Ready for Max's review" puts it on Max's home page; "Disqualified" removes it from the pipeline.</p>${gl.slice(0,4).map(([cid,a])=>`<a href="#c${cid}" style="font-size:14px;color:var(--tq)">${esc(byId(+cid)?.name||"")} · ${esc(a.D1.v)}</a>`).join('')}<div><button class="btn" data-qopen="gloria">Validate a merchant</button></div></div>`+card("joint","For the joint working session with Max, Nae and Gloria.");
+ const row=(l,v,ok)=>`<div class="ln"><div><b style="font-size:14px">${l}</b><small>${v}</small></div>${ok?'<span class="vtag">Live</span>':'<span class="utag">Waiting for Max</span>'}</div>`;
+ $('setupcfg').innerHTML=row("Supported countries",sup?`${K.supported.length} listed · ${cnt("pass")} merchants eligible, ${cnt("pending")} pending, ${cnt("fail")} not eligible`:"Not answered yet: eligibility stays as in the demo data",sup)+
+  row("Excluded jurisdictions",K.excluded?.length?esc(K.excluded.join(", ")):"None listed",K.excluded?.length)+
+  row("Priority industries",K.industries?.length||K.other?.length?`${esc([...K.industries,...K.other].join(" → "))} · ${L.filter(isPri).length} matching merchants flagged`:"Not answered yet",K.industries?.length||K.other?.length)+
+  row("Minimum monthly volume",K.minVol?.a?`${esc(K.minVol.a)} ${esc(K.minVol.c||"USD")} · shown in the scoring criteria`:"Not answered yet",K.minVol?.a)+
+  row("Crypto requirement",K.crypto?`${esc(K.crypto)}${K.crypto==="Required"?" · merchants without documented crypto can't be Tier A":""}`:"Not answered yet",K.crypto)+
+  row("Do-not-contact list",K.dnc?.length?`${K.dnc.length} entr${K.dnc.length===1?"y":"ies"} · ${L.filter(c=>c.dnc).length+M.filter(m=>m.dnc).length} matching records blocked from outreach and export`:"None listed",K.dnc?.length)+
+  row("Outreach approver",K.approver?esc(K.approver):"Not answered yet",K.approver)+
+  row("Monthly research budget",K.cap?`$${K.cap} · shown in Developer Mode`:"Not answered yet",K.cap);}
+function setupBanner(){const n=qDone("max"),T=qAll("max").length;const h=n<T?`<a href="#setup" class="sbn"><span>${svg(ICON.setup)}</span><span><b>${n?"Finish":"Start"} the discovery questionnaire</b><small>${n} of ${T} answered. Answers configure the Hub as you type.</small></span><em>${n?"Continue":"Open"} →</em></a>`:"";document.querySelectorAll('.setupBanner').forEach(el=>el.innerHTML=h);}
+$('qexp').onclick=()=>{const data=JSON.stringify({kaskadeDiscoveryPack:1,exported:nowT(),answers:QA},null,2);try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=`kaskade-discovery-answers-${TD}.json`;document.body.appendChild(a);a.click();a.remove();toast("Answers downloaded. Send the file to Nae to load into her Hub.");}catch(e){toast("Download isn't available here.");}};
+$('qimp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const A=j.answers||j;["max","nae","joint"].forEach(k=>{if(A[k])QA[k]=Object.assign(QA[k],A[k]);});if(A.gloria)Object.entries(A.gloria).forEach(([cid,a])=>QA.gloria[cid]=Object.assign(QA.gloria[cid]||{},a));qsave();applyConfig();refreshBehind();toast("Answers loaded and applied.");}catch(err){toast("That file isn't a Kaskade answers file.");}e.target.value="";});
+$('qreset').onclick=()=>{if($('qreset').dataset.arm!=="1"){$('qreset').dataset.arm="1";$('qreset').textContent="Click again to clear all answers";return;}QA={max:{},nae:{},joint:{},gloria:{}};qsave();DC.forEach(c=>{c.val=null;c.readyMax=false;if(c.ov&&c.ov.note.startsWith("Gloria's validation"))c.ov=null;});applyConfig();refreshBehind();$('qreset').dataset.arm="";$('qreset').textContent="Clear answers";toast("Answers cleared on this device.");};
+
+/* Lead import */
+let IMP=null;const FIELDS=[["name","Company name *"],["domain","Website or domain"],["country","Country"],["industry","Industry"],["contact","Contact name"],["role","Contact role"],["notes","Notes"],["date","Date collected"]];
+const AUTO={name:/company|merchant|business|brand|organi[sz]ation|^name$/i,domain:/web|domain|url|site/i,country:/country|jurisdiction|location|region|market/i,industry:/industry|category|vertical|sector/i,contact:/contact|person|^owner|full ?name|lead name/i,role:/title|role|position|designation/i,notes:/note|comment|remark|descr|context/i,date:/date|created|added|collected/i};
+const PII=/e-?mail|phone|mobile|whats ?app|telegram|tel\b|handle|password|passport|iban|account ?no|ssn/i;
+function parseCSV(t){t=t.replace(/^﻿/,"");const first=t.split(/\r?\n/)[0]||"";const d=[",",";","\t"].map(x=>[x,first.split(x).length]).sort((a,b)=>b[1]-a[1])[0][0];
+ const R=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=ch;}else if(ch==='"')q=true;else if(ch===d){row.push(f);f="";}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;row.push(f);R.push(row);row=[];f="";}else f+=ch;}
+ if(f!==""||row.length){row.push(f);R.push(row);}return R;}
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=ok;s.onerror=()=>no(new Error("Couldn't load the Excel reader. Save the sheet as CSV and try again."));document.head.appendChild(s);});}
+async function readLeadFile(f){const ext=(f.name.split('.').pop()||"").toLowerCase();let R;
+ if(ext==="xlsx"||ext==="xls"){await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""});}
+ else if(ext==="json"){const j=JSON.parse(await f.text());const A=Array.isArray(j)?j:(j.records||j.leads||[]);const H=[...new Set(A.flatMap(o=>Object.keys(o)))];R=[H,...A.map(o=>H.map(h=>o[h]??""))];}
+ else R=parseCSV(await f.text());
+ return R;}
+function startImport(R,name){R=R.map(r=>r.map(x=>String(x??"").trim()));const H=R[0]||[];const body=R.slice(1);const blank=body.filter(r=>r.every(x=>!x)).length;
+ const map={};FIELDS.forEach(([k])=>{const i=H.findIndex((h,j)=>AUTO[k].test(h)&&!Object.values(map).includes(j)&&!(k==="contact"&&AUTO.name.test(h)&&!/contact/i.test(h)));map[k]=i;});
+ IMP={file:name,H,rows:body.filter(r=>r.some(x=>x)),blank,map,pii:H.map((h,i)=>PII.test(h)?i:-1).filter(i=>i>=0)};renderImport();}
+function impAnalyze(){const{H,rows,map}=IMP,g=(r,k)=>map[k]>=0?r[map[k]]||"":"";const K=window.KCFG||{},exc=(K.excluded||[]).map(cn);const seen=new Map(),out={add:[],dupFile:[],existing:[],dnc:[],excluded:[],review:[],invalid:[]};
+ rows.forEach((r,i)=>{const name=g(r,"name"),dom=cleanDom(g(r,"domain")),n=i+2;
+  if(!name&&!dom){out.invalid.push([n,"(blank)","No company name or website"]);return;}
+  const key=dom||norm(name);const nm=name||dom;
+  if(seen.has(key)){out.dupFile.push([n,nm,`Duplicate of row ${seen.get(key)} in this file`]);return;}seen.set(key,n);
+  const ex=DC.find(c=>(dom&&c.domain===dom)||norm(c.name)===norm(nm));const exm=M.findIndex(m=>norm(m.n)===norm(nm));
+  if((K.dnc||[]).some(x=>norm(x)===norm(nm)||(dom&&cleanDom(x)===dom))){out.dnc.push([n,nm,"On Max's do-not-contact list: not imported"]);return;}
+  if(ex||exm>=0){out.existing.push([n,nm,ex?`Already in the Hub as ${ex.name}`:`Already in the Strategic CRM as ${M[exm].n}`,ex?ex.id:null]);return;}
+  const rec={row:n,name:nm,domain:dom,country:g(r,"country"),industry:g(r,"industry"),contact:g(r,"contact"),role:g(r,"role"),notes:g(r,"notes"),date:g(r,"date")};
+  if(rec.country&&exc.includes(cn(rec.country)))out.excluded.push([n,nm,`Excluded jurisdiction (${rec.country}): imported as Disqualified`]);
+  if(!dom)out.review.push([n,nm,"No website: company identity needs manual review"]);
+  out.add.push(rec);});
+ return out;}
+function renderImport(){if(!IMP){$('impmap').innerHTML="";$('impinv').innerHTML='<p class="mut" style="margin:0">Choose a file, paste rows, or load the sample to see the import inventory.</p>';$('impgo').disabled=true;$('impexc').disabled=true;return;}
+ const{H,map}=IMP;
+ $('impmap').innerHTML=`<div class="fgrid">${FIELDS.map(([k,l])=>`<label>${l}<select data-map="${k}"><option value="-1">Not in file</option>${H.map((h,i)=>`<option value="${i}" ${map[k]===i?"selected":""}>${esc(h||"Column "+(i+1))}</option>`).join('')}</select></label>`).join('')}</div>
+ ${IMP.pii.length?`<p class="msg" style="color:var(--em);margin:8px 0 0">Personal data columns dropped automatically: ${IMP.pii.map(i=>esc(H[i])).join(", ")}. Only company details, contact name and role are kept.</p>`:""}
+ <p class="sub">Preview (first 4 rows, as mapped)</p><div style="overflow-x:auto"><table><thead><tr>${FIELDS.slice(0,5).map(([,l])=>`<th>${l.replace(" *","")}</th>`).join('')}</tr></thead><tbody>${IMP.rows.slice(0,4).map(r=>`<tr>${FIELDS.slice(0,5).map(([k])=>`<td>${esc(map[k]>=0?r[map[k]]||"":"—")}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ const o=impAnalyze();IMP.out=o;const total=IMP.rows.length+IMP.blank;
+ const st=(n,l,c)=>`<div class="act"><b style="font-size:24px${c?";color:"+c:""}">${n}</b><span>${l}</span></div>`;
+ $('impinv').innerHTML=`<p class="sub" style="margin-top:0">Import inventory · ${esc(IMP.file)} · source: ${esc($('impsrc').value)}${$('impdate').value?" · collected "+esc($('impdate').value):""}</p>
+ <div class="acts" style="grid-template-columns:repeat(4,minmax(0,1fr))">${st(total,"Rows read")+st(o.add.length,"New companies to add","var(--em)")+st(o.dupFile.length+o.existing.length,"Duplicates or existing")+st(o.dnc.length+o.excluded.length+o.review.length+o.invalid.length+IMP.blank,"Exceptions","var(--amb)")}</div>
+ ${[...o.existing.map(x=>[x[0],x[1],x[2]]),...o.dupFile,...o.dnc,...o.excluded,...o.review,...o.invalid].slice(0,12).map(([n,nm,why])=>`<div class="ln"><div>Row ${n} · <b>${esc(nm)}</b><small>${esc(why)}</small></div></div>`).join('')}
+ <p class="mut" style="font-size:12px;margin:8px 0 0">Imported companies start as "Needs research": no score until evidence is gathered.</p>`;
+ $('impgo').disabled=!o.add.length;$('impgo').textContent=o.add.length?`Add ${o.add.length} new compan${o.add.length===1?"y":"ies"} to the Hub`:"Nothing new to add";$('impexc').disabled=false;}
+$('impmap').addEventListener('change',e=>{const s=e.target.closest('[data-map]');if(s){IMP.map[s.dataset.map]=+s.value;renderImport();}});
+['impsrc','impdate'].forEach(id=>$(id).addEventListener('change',()=>IMP&&renderImport()));
+$('impfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('impmsg').textContent="Reading "+f.name+"…";try{startImport(await readLeadFile(f),f.name);$('impmsg').textContent="";}catch(err){$('impmsg').textContent=err.message||"Couldn't read that file.";}e.target.value="";});
+$('imppaste').onclick=()=>{const t=$('imptext').value.trim();if(!t){$('impmsg').textContent="Paste some rows first. The first line should be the column headings.";return;}let R=parseCSV(t);if(R[0].length===1&&!AUTO.name.test(R[0][0]))R=[["Company"],...R];startImport(R,"Pasted rows");};
+const SAMPLE=`Company,Website,Country,Industry,Contact,Title,Email,Notes,Date collected
+Lumina Play Studios,luminaplay.example,Malta,Gaming,Ana Ruiz,Head of Payments,ana@luminaplay.example,Met at a gaming expo,2026-10-12
+Tidal Commerce Ltd,https://www.tidalcommerce.example/shop,United Kingdom,E-commerce,,,,From a Telegram group,
+Tidal Commerce,tidalcommerce.example,UK,E-commerce,,,,Second mention,
+Northwind Outfitters,northwind-outfitters.example,United States,Retail,,,,Already a CRM account,
+Kestrel Travel Co,kestreltravel.example,Australia,Travel,Ben Cho,CFO,,WhatsApp intro via a partner,2026-11-02
+,,,,,,,Row with no company,
+Mosaic Marketplace,,Philippines,Marketplace,,,,No website given,
+Granite Logistics,granite-logistics.example,Mexico,Logistics,,,,,
+Halcyon Travel Group,halcyon-travel.example,United Kingdom,Travel,,,,Already discovered,
+Brightwave Subscriptions,brightwave.example,Canada,Subscriptions,Priya Nair,VP Finance,priya@brightwave.example,,
+Vantage Esports Arena,vantage-esports.example,Singapore,Gaming,,,,Mentioned stablecoin interest,`;
+$('impsample').onclick=()=>{$('impsrc').value="Spreadsheet";startImport(parseCSV(SAMPLE),"sample-leads.csv (fictional)");};
+const ROLEMAP=[[/chief payments/i,"Chief Payments Officer"],[/head of payments|payments lead/i,"Head of Payments"],[/treasury/i,"Head of Treasury"],[/payment op/i,"Payment Operations Director"],[/vp finance|vice president.*finance|finance director/i,"VP Finance"],[/cfo|chief financial/i,"CFO"],[/coo|chief operating/i,"COO"],[/ceo|chief executive/i,"CEO"],[/founder|owner/i,"Founder"]];
+let LEADS=[];try{LEADS=JSON.parse(localStorage.getItem('kx-leads')||'[]');}catch(e){LEADS=[];}
+const leadsSave=()=>{try{localStorage.setItem('kx-leads',JSON.stringify(LEADS));}catch(e){}};
+function leadToDC(r,id){const K=window.KCFG||{},C=cn(r.country),sup=(K.supported||[]).map(cn),exc=(K.excluded||[]).map(cn);
+ const c={id,name:r.name,domain:r.domain||"",ind:r.industry||"Unknown",ctry:r.country||"Unknown",hq:r.country||"Unknown",ops:r.country||"Unknown",size:"Unknown",sizeSrc:"",cry:"Unknown",model:r.industry&&/marketplace/i.test(r.industry)?"Marketplace":"Unknown",mcc:"Not classified",kw:[],src:`Lead file · ${r.source}`,found:r.added||TD,status:"new",dup:crmMatch({name:r.name})>=0?crmMatch({name:r.name}):N,gate:r.country&&exc.includes(C)?"fail":sup.length?(sup.includes(C)?"pass":"pending"):"pending",
+  e:{tx:[N,"L"],infra:[N,"L"],crypto:[N,"L"],legit:[N,"L"],dm:[N,"L"],sig:[N,"L"],contact:[N,"L"]},notes:r.notes?[`From ${r.file}: ${r.notes}`]:[],gloria:false,ov:N,ovh:[],adj:[],imported:true,lead:r};
+ c.gate0=c.gate;
+ if(r.contact||r.role){const rm=ROLEMAP.find(([x])=>x.test(r.role||""));if(rm)(DMK[id]=DMK[id]||[]).push({role:rm[1],name:r.contact||N,title:r.role||rm[1],url:N,src:`Lead file ${r.file} (user-provided, unverified)`,srcUrl:N,verified:r.added||TD,conf:"L",method:"User-provided"});}
+ return c;}
+function rebuildFilters(){[["f-ind","ind"],["f-ctry","ctry"],["f-size","size"],["f-model","model"],["f-mcc","mcc"]].forEach(([id,k])=>{const cur=$(id).value;$(id).innerHTML='<option value="">Any</option>'+uniq(k).map(v=>`<option ${v===cur?"selected":""}>${esc(v)}</option>`).join('');});}
+LEADS.forEach(r=>{if(!byId(r.id)){const c=leadToDC(r,r.id);DC.push(c);HIST.push({d:r.added||TD,a:`Imported from ${r.file}`,id:r.id});}});
+$('impgo').onclick=()=>{if(!IMP?.out?.add.length)return;let id=Math.max(999,...DC.map(c=>c.id))+1;const src=$('impsrc').value,dt=$('impdate').value;
+ IMP.out.add.forEach(r=>{const rec={...r,id:id++,source:src,file:IMP.file,collected:dt,added:TD};LEADS.push(rec);const c=leadToDC(rec,rec.id);DC.push(c);hlog(c.id,`Imported from ${IMP.file} (${src})`);});
+ IMP.out.existing.forEach(([n,nm,why,eid])=>{if(eid)hlog(eid,`Mentioned again in lead file ${IMP.file}`);});
+ leadsSave();rebuildFilters();applyConfig();const k=IMP.out.add.length;toast(`${k} compan${k===1?"y":"ies"} added to the Hub as "Needs research". Nothing was uploaded.`);IMP=null;renderImport();renderNav("find");dImport();};
+$('impexc').onclick=()=>{if(!IMP?.out)return;const o=IMP.out,rows=[["Row","Company","Reason"],...[...o.existing.map(x=>x.slice(0,3)),...o.dupFile,...o.dnc,...o.excluded,...o.review,...o.invalid]];const csv=rows.map(r=>r.map(cq).join(",")).join("\r\n");try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`kaskade-import-exceptions-${TD}.csv`;document.body.appendChild(a);a.click();a.remove();}catch(e){}};
+$('impclear').onclick=()=>{if($('impclear').dataset.arm!=="1"){$('impclear').dataset.arm="1";$('impclear').textContent="Click again to remove imported leads";return;}const ids=new Set(LEADS.map(r=>r.id));for(let i=DC.length-1;i>=0;i--)if(ids.has(DC[i].id))DC.splice(i,1);LEADS=[];leadsSave();rebuildFilters();$('impclear').dataset.arm="";$('impclear').textContent="Remove imported leads from this device";toast("Imported leads removed from this device.");dImport();};
+function dImport(){const n=LEADS.length;$('impstat').innerHTML=n?`<b class="tn">${n}</b> imported lead${n===1?"":"s"} stored on this device only. <a href="#dsearch" style="color:var(--tq)">View in Discovery Engine</a>`:"No leads imported on this device yet.";$('impclear').hidden=!n;renderImport();}
+RENDER.setup=dSetup;RENDER.import=dImport;
+applyConfig();applyConfig.live=true;
+{const _x=RENDER.exec,_d=RENDER.discovery;RENDER.exec=()=>{_x();setupBanner();};RENDER.discovery=()=>{_d();setupBanner();};}
 RENDER.briefs=dBriefs;
 {const _o=RENDER.discovery;RENDER.discovery=()=>{_o();renderToday();};}
 /* Command search (Ctrl K) */

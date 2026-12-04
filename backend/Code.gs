@@ -65,6 +65,7 @@ function doPost(e) {
     case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now() });
     case 'pull': return out_(pull_(Number(body.since) || 0));
     case 'push': return out_(push_(String(body.user || 'Unknown').slice(0, 40), body.items || []));
+    case 'research': return out_(research_(String(body.user || 'Unknown').slice(0, 40), body));
     default: return out_({ ok: false, error: 'unknown action' });
   }
 }
@@ -228,4 +229,160 @@ function sheet_(name, headers) {
 
 function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+
+/* ---------- Live lead research (free public sources only) ----------
+ * Sources: Wikidata (companies by industry), GDELT (recent news), UK Companies
+ * House (needs a free key in Script properties → CH_KEY), and a polite check
+ * of one merchant's own homepage. No LinkedIn, no logins, no CAPTCHA or
+ * paywall bypass, no personal contact harvesting. robots.txt is honoured.
+ * Results are cached for 6 hours and capped per day (DAILY_CAP).
+ */
+const DAILY_CAP = 300;
+const UA = 'KaskadeHubResearch/1.0 (team research; contact via script owner)';
+const WD_PRESETS = {
+  igaming: ['Q11416', 'Q3550859', 'Q1506462', 'Q65496063', 'Q770881', 'Q133215'],
+  forex: ['Q66076', 'Q1129769', 'Q4182927', 'Q160117'],
+  gaming: ['Q941594', 'Q300920'],
+  crypto: ['Q25401607'],
+  payments: ['Q1956140']
+};
+const CH_SIC = { igaming: '92000', forex: '66120,64999', gaming: '58210,62012', crypto: '66190', payments: '66190,64999' };
+const GD_TERMS = {
+  igaming: '(igaming OR "online casino" OR sportsbook OR "betting operator")',
+  forex: '(forex OR "CFD broker" OR "FX broker")',
+  gaming: '("game studio" OR "mobile game" OR esports)',
+  crypto: '("crypto exchange" OR stablecoin)',
+  payments: '("payment provider" OR "payment gateway")'
+};
+
+function research_(user, b) {
+  const src = String(b.source || '');
+  const preset = String(b.preset || '').toLowerCase();
+  const q = clean_(b.q, 120);
+  const cache = CacheService.getScriptCache();
+  const ck = 'r:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, src + '|' + preset + '|' + q));
+  const hit = cache.get(ck);
+  if (hit) return { ok: true, cached: true, source: src, results: JSON.parse(hit) };
+  const props = PropertiesService.getScriptProperties();
+  const day = Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd');
+  const used = Number(props.getProperty('RUNS_' + day) || 0);
+  if (used >= DAILY_CAP) return { ok: false, error: 'Daily research limit reached (' + DAILY_CAP + '). Try again tomorrow.' };
+  let results;
+  try {
+    if (src === 'wikidata') results = wikidata_(preset, q);
+    else if (src === 'gdelt') results = gdelt_(preset, q);
+    else if (src === 'ch') results = companiesHouse_(preset, q, props.getProperty('CH_KEY'));
+    else if (src === 'site') results = site_(q);
+    else return { ok: false, error: 'unknown source' };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err).slice(0, 200) };
+  }
+  props.setProperty('RUNS_' + day, String(used + 1));
+  try { cache.put(ck, JSON.stringify(results), 21600); } catch (e) {}
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), user, 'research:' + src, (preset || '') + ' ' + q + ' → ' + results.length + ' result(s)']);
+  return { ok: true, source: src, results: results, used: used + 1, cap: DAILY_CAP };
+}
+
+function getJson_(url, opt) {
+  const o = Object.assign({ muteHttpExceptions: true, headers: { 'User-Agent': UA, 'Accept': 'application/json' } }, opt || {});
+  const r = UrlFetchApp.fetch(url, o);
+  const code = r.getResponseCode();
+  if (code === 401) throw new Error('The source rejected the key. Check CH_KEY in Script properties.');
+  if (code === 429) throw new Error('The source is rate-limiting us. Wait a minute and try again.');
+  if (code >= 400) throw new Error('Source returned HTTP ' + code);
+  const t = r.getContentText();
+  try { return JSON.parse(t); } catch (e) { throw new Error('The source sent an unreadable answer. Try again shortly.'); }
+}
+
+function wikidata_(preset, q) {
+  let ids = WD_PRESETS[preset];
+  if (!ids && q) {
+    const s = getJson_('https://www.wikidata.org/w/api.php?action=wbsearchentities&language=en&limit=3&format=json&search=' + encodeURIComponent(q));
+    ids = (s.search || []).map(function (x) { return x.id; });
+  }
+  if (!ids || !ids.length) return [];
+  const sparql = 'SELECT ?co ?coLabel ?site ?ctryLabel ?hqLabel ?indLabel WHERE { VALUES ?ind { ' +
+    ids.map(function (i) { return 'wd:' + i; }).join(' ') + ' } ?co wdt:P452 ?ind . ' +
+    'OPTIONAL{?co wdt:P856 ?site} OPTIONAL{?co wdt:P17 ?ctry} OPTIONAL{?co wdt:P159 ?hq} ' +
+    'FILTER NOT EXISTS{?co wdt:P576 ?d} SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 150';
+  const j = getJson_('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), { headers: { 'User-Agent': UA, 'Accept': 'application/sparql-results+json' } });
+  const seen = {}, out = [];
+  (j.results.bindings || []).forEach(function (r) {
+    const name = r.coLabel && r.coLabel.value;
+    if (!name || /^Q\d+$/.test(name) || seen[name]) return;
+    seen[name] = 1;
+    out.push({
+      name: name, domain: r.site ? r.site.value : '', country: r.ctryLabel ? r.ctryLabel.value : '',
+      hq: r.hqLabel ? r.hqLabel.value : '', industry: r.indLabel ? r.indLabel.value : '',
+      url: r.co.value, src: 'Wikidata', note: 'Listed on Wikidata under ' + (r.indLabel ? r.indLabel.value : 'this industry')
+    });
+  });
+  return out;
+}
+
+function gdelt_(preset, q) {
+  const terms = [GD_TERMS[preset], q ? '"' + q.replace(/"/g, '') + '"' : ''].filter(String).join(' ');
+  if (!terms) return [];
+  const query = terms + ' (payments OR "payment provider" OR expansion OR licence OR license) sourcelang:english';
+  const j = getJson_('https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=json&maxrecords=50&sort=datedesc&timespan=3months&query=' + encodeURIComponent(query));
+  return (j.articles || []).map(function (a) {
+    return { title: a.title, url: a.url, domain: a.domain, country: a.sourcecountry || '', date: String(a.seendate || '').slice(0, 8), src: 'GDELT news' };
+  });
+}
+
+function companiesHouse_(preset, q, key) {
+  if (!key) throw new Error('Companies House needs a free API key. Add it in Apps Script → Project Settings → Script properties as CH_KEY.');
+  const auth = { 'Authorization': 'Basic ' + Utilities.base64Encode(key + ':'), 'User-Agent': UA };
+  let url;
+  if (CH_SIC[preset] && !q) url = 'https://api.company-information.service.gov.uk/advanced-search/companies?company_status=active&size=100&sic_codes=' + CH_SIC[preset];
+  else url = 'https://api.company-information.service.gov.uk/search/companies?items_per_page=50&q=' + encodeURIComponent(q || preset);
+  const j = getJson_(url, { headers: auth });
+  return (j.items || []).filter(function (c) { return !c.company_status || c.company_status === 'active'; }).map(function (c) {
+    const a = c.registered_office_address || c.address || {};
+    return {
+      name: c.company_name || c.title, number: c.company_number, country: 'United Kingdom',
+      hq: [a.locality, a.postal_code].filter(String).join(', '), industry: (c.sic_codes || []).join(', '),
+      created: c.date_of_creation || '', url: 'https://find-and-update.company-information.service.gov.uk/company/' + c.company_number,
+      src: 'UK Companies House', note: 'Active UK company' + (c.date_of_creation ? ', incorporated ' + c.date_of_creation : '')
+    };
+  });
+}
+
+function site_(domain) {
+  const d = String(domain || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || /linkedin\.com$/.test(d)) throw new Error('Enter a company website domain, e.g. example.com');
+  const base = 'https://' + d;
+  const rb = UrlFetchApp.fetch(base + '/robots.txt', { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': UA } });
+  if (rb.getResponseCode() === 200) {
+    let applies = false, blocked = false;
+    rb.getContentText().split(/\r?\n/).forEach(function (line) {
+      const m = line.replace(/#.*/, '').trim().match(/^(user-agent|disallow)\s*:\s*(.*)$/i);
+      if (!m) return;
+      if (/user-agent/i.test(m[1])) applies = (m[2].trim() === '*' || /kaskade/i.test(m[2]));
+      else if (applies && m[2].trim() === '/') blocked = true;
+    });
+    if (blocked) return [{ domain: d, blocked: true, src: 'Website check', note: 'This site asks automated tools not to read it (robots.txt). Not checked.' }];
+  }
+  const r = UrlFetchApp.fetch(base + '/', { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': UA } });
+  if (r.getResponseCode() >= 400) throw new Error('The website returned HTTP ' + r.getResponseCode() + '. It may block automated visits; check it by hand.');
+  const html = r.getContentText().slice(0, 600000);
+  if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) return [{ domain: d, blocked: true, src: 'Website check', note: 'The site shows a bot check. Not bypassed; check it by hand.' }];
+  const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const title = ((html.match(/<title[^>]*>([^<]{0,140})/i) || [])[1] || '').trim();
+  const find = function (list) { return list.filter(function (x) { return new RegExp('\\b' + x[1] + '\\b', 'i').test(text); }).map(function (x) { return x[0]; }); };
+  return [{
+    domain: d, title: title, src: 'Website check',
+    payments: find([['Visa', 'visa'], ['Mastercard', 'mastercard'], ['Skrill', 'skrill'], ['Neteller', 'neteller'], ['PayPal', 'paypal'], ['Apple Pay', 'apple pay'], ['Google Pay', 'google pay'], ['Bank transfer', 'bank transfer|wire transfer'], ['Paysafecard', 'paysafecard'], ['Trustly', 'trustly'], ['PIX', 'pix'], ['UPI', 'upi'], ['GCash', 'gcash']]),
+    crypto: find([['Bitcoin', 'bitcoin|btc'], ['USDT', 'usdt|tether'], ['USDC', 'usdc'], ['Ethereum', 'ethereum'], ['Crypto', 'crypto|cryptocurrency']]),
+    licences: find([['Malta (MGA)', 'mga|malta gaming authority'], ['Curaçao', 'cura[cç]ao|gaming curacao'], ['UK Gambling Commission', 'gambling commission'], ['Isle of Man', 'isle of man'], ['Kahnawake', 'kahnawake'], ['Anjouan', 'anjouan'], ['CySEC', 'cysec'], ['FCA', 'financial conduct authority|fca'], ['ASIC', 'asic'], ['FSCA', 'fsca'], ['FSA Seychelles', 'seychelles'], ['Vanuatu (VFSC)', 'vfsc|vanuatu']]),
+    signals: find([['Mentions payment problems', 'payment issues|withdrawal delays|deposit problems'], ['Hiring', 'careers|we.?re hiring|join our team'], ['Affiliate program', 'affiliate'], ['Multi-currency', 'multi.?currency|currencies']]),
+    note: 'Homepage read once, politely. Keywords only; no personal data kept.'
+  }];
+}
+
+/** Run once from the editor after pasting this version, to approve outside requests. */
+function testResearch() {
+  Logger.log(JSON.stringify(wikidata_('igaming', '').slice(0, 3)));
 }

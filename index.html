@@ -394,7 +394,14 @@ body.exec{font-size:16px}
 </section>
 
 <section class="view" id="v-dsearch">
-<div class="head"><div><span class="demo">Searches demonstration records only</span><h1>Discovery Engine</h1><p>Find a small number of high-value merchants. Results are checked for duplicates against the Strategic CRM before saving. Company size is shown for context and adds no points to a score.</p></div></div>
+<div class="head"><div><h1>Discovery Engine</h1><p>Find a small number of high-value merchants. Results are checked for duplicates against the Strategic CRM before saving. Company size is shown for context and adds no points to a score.</p></div></div>
+<div class="card" id="lvcard" style="margin-bottom:14px"><div class="ch"><h3>Find new merchants · live, free sources</h3><span class="mut" style="font-size:12px" id="lvuse"></span></div>
+<p class="mut" style="margin:0 0 10px;font-size:13px">Searches public sources through your team backend. Results are leads to verify, not facts. No LinkedIn, no personal contact details, no bypassing site blocks.</p>
+<div class="fgrid"><label>Industry<select id="lvpre"><option value="igaming">iGaming (Tier A)</option><option value="forex">Forex (Tier A)</option><option value="gaming">Gaming</option><option value="crypto">Crypto</option><option value="payments">Payments</option><option value="">Custom keyword only</option></select></label>
+<label>Keyword (optional)<input id="lvq" placeholder="e.g. sportsbook, Malta"></label>
+<label>Source<select id="lvsrc"><option value="wikidata">Wikidata · company lists</option><option value="gdelt">GDELT · recent news (3 months)</option><option value="ch">UK Companies House · registered companies</option></select></label></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="lvgo">Run search</button><span class="mut" id="lvst" style="font-size:13px"></span></div>
+<div id="lvres" style="margin-top:10px"></div></div>
 <div class="card"><form class="fgrid" id="dform">
 <label>Company name<input id="f-name" placeholder="e.g. Halcyon"></label>
 <label>Industry<select id="f-ind"></select></label>
@@ -958,7 +965,7 @@ function dSearch(){const f=fval(),lw=s=>s.toLowerCase();
  ${c.status==="saved"?`<button class="btn sm sec" data-act="ai" data-id="${c.id}">Select for AI research</button>`:""}
  ${!c.gloria&&c.status!=="new"&&c.dup==null?`<button class="btn sm sec" data-act="gloria" data-id="${c.id}">Assign to Gloria</button>`:""}
  ${canP&&c.dup==null?`<button class="btn sm sec" data-act="promote" data-id="${c.id}">Promote to Strategic CRM</button>`:""}
- <button class="btn sm sec" data-ai="${c.id}">Intelligence profile</button></div></div>`}).join('')||'<p class="mut">No companies match these criteria.</p>';
+ ${c.domain?`<button class="btn sm sec" data-act="site" data-id="${c.id}">Check website</button>`:""}<button class="btn sm sec" data-ai="${c.id}">Intelligence profile</button></div></div>`}).join('')||'<p class="mut">No companies match these criteria.</p>';
  $('dhist').innerHTML=HIST.slice(0,10).map(h=>`<div class="ln"><div>${esc(h.a)} · <a href="#c${h.id}" style="color:var(--tq)">${esc(byId(h.id).name)}</a><small>${esc(h.d)}</small></div></div>`).join('');}
 ['f-name','f-kw'].forEach(id=>$(id).addEventListener('input',dSearch));['f-ind','f-ctry','f-size','f-model','f-mcc','f-cry','f-exp','f-ann'].forEach(id=>$(id).addEventListener('change',dSearch));
 $('dform').addEventListener('submit',e=>e.preventDefault());
@@ -973,6 +980,7 @@ function promote(c){const map=["tx","infra","crypto","legit","dm","sig"].map(k=>
  m.i=M.length;crmPrep(m);M.push(m);c.status="promoted";c.crm=m.i;hlog(c.id,"Promoted to Strategic CRM (approved)");}
 let pend=N;
 $('dres').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const c=byId(+b.dataset.id),a=b.dataset.act;
+ if(a==="site"){siteCheck(c,b);return;}
  if(a==="save"){c.status="saved";hlog(c.id,"Saved to research queue");toast(c.name+" added to the research queue.");}
  if(a==="ai"){c.status="ai";hlog(c.id,"Selected for AI research");toast(c.name+" selected for AI research. Nothing runs until you trigger it.");}
  if(a==="gloria"){c.gloria=true;hlog(c.id,"Assigned to Gloria for verification");toast(c.name+" assigned to Gloria for verification.");}
@@ -980,6 +988,39 @@ $('dres').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if
  if(a==="promote"){if(pend!==c.id){pend=c.id;b.textContent="Confirm: approve promotion";b.classList.remove('sec');toast("Human approval required. Click again to approve.");return;}pend=N;promote(c);toast(c.name+" promoted to the Strategic CRM at the Verified stage. No outreach was started.");}
  dSearch();});
 
+/* ---------- Live lead search (free sources via the team backend) ---------- */
+let LV=[];
+const lvExc=()=>(window.KCFG?.excludedList||[]).map(cn);
+const lvHave=n=>DC.some(c=>c.name.toLowerCase()===String(n).toLowerCase())||crmMatch({name:n})>=0;
+async function lvRun(){if(!SY.url||!SY.code){$('lvst').textContent="Connect Team sync first (Questionnaire → Team sync). Live search runs through it.";return;}
+ const src=$('lvsrc').value,pre=$('lvpre').value,q=$('lvq').value.trim();if(!pre&&!q){$('lvst').textContent="Pick an industry or type a keyword.";return;}
+ $('lvgo').disabled=true;$('lvst').textContent="Searching… (up to 20 seconds)";$('lvres').innerHTML="";
+ try{const j=await syCall({action:"research",source:src,preset:pre,q,user:SY.who});LV=j.results||[];
+  $('lvst').textContent=`${LV.length} result${LV.length===1?"":"s"}${j.cached?" (from today's cache, no new request)":""}`;if(j.used)$('lvuse').textContent=`${j.used} / ${j.cap} searches today`;lvDraw(src);}
+ catch(e){$('lvst').textContent=/unknown action/.test(e.message)?"The backend needs its new version deployed first.":e.message;}
+ finally{$('lvgo').disabled=false;}}
+function lvDraw(src){const exc=lvExc();
+ if(!LV.length){$('lvres').innerHTML='<p class="mut">Nothing found. Try another industry, source or keyword.</p>';return;}
+ $('lvres').innerHTML=`<div class="sa">${LV.map((r,i)=>{if(src==="gdelt")return `<div class="rc"><h3 style="font-size:15px"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.title)}</a></h3><span class="meta">${esc(r.domain)} · ${esc(r.country)}${r.date?" · "+esc(r.date.slice(0,4)+"-"+r.date.slice(4,6)+"-"+r.date.slice(6,8)):""}</span><div class="acts2"><input id="lvn${i}" placeholder="Company named in this article" style="flex:1;min-width:180px"><button class="btn sm sec" data-lv="${i}">Add as lead</button></div></div>`;
+  const ex=r.country&&exc.includes(cn(r.country)),have=lvHave(r.name);
+  return `<div class="rc"><div class="ch"><h3 style="font-size:15px">${esc(r.name)}</h3>${ex?'<span class="vtag">Excluded country</span>':""}</div><span class="meta">${esc(r.industry||"")}${r.country?" · "+esc(r.country):""}${r.hq?" · "+esc(r.hq):""}</span><span class="meta">${r.domain?`<a href="${esc(r.domain)}" target="_blank" rel="noopener" style="color:var(--tq)">${esc(cleanDom(r.domain))}</a> · `:""}<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--tq)">${esc(r.src)} record</a></span>
+  <div class="acts2">${have?'<span class="mut" style="font-size:13px">Already in the Hub</span>':ex?'<span class="mut" style="font-size:13px">Outside Max\'s countries, not added</span>':`<button class="btn sm sec" data-lv="${i}">Add to Hub</button>`}</div></div>`}).join('')}</div>`;}
+function lvAdd(i,btn){const r=LV[i],src=$('lvsrc').value;let name=r.name;if(src==="gdelt"){name=$('lvn'+i).value.trim();if(!name){toast("Type the company's name first.");return;}}
+ if(lvHave(name)){toast(name+" is already in the Hub.");return;}
+ const id=Math.max(999,...DC.map(c=>c.id),Date.now()%1e9*10)+1;
+ const ind=r.industry&&!/^\d/.test(r.industry)?r.industry:$('lvpre').selectedOptions[0].text.replace(/ \(.*\)/,"");
+ const rec={id,name,domain:src==="gdelt"?"":(r.domain||""),country:src==="gdelt"?"":(r.country||""),industry:ind,notes:src==="gdelt"?`News lead: ${r.title} (${r.url})`:`${r.note||""} · ${r.url}`,source:`Live search · ${r.src}`,file:"Live search",collected:TD,added:TD};
+ LEADS.push(rec);leadsSave();syQueue(`lead:${id}`,rec);const c=leadToDC(rec,id);DC.push(c);hlog(id,`Added from live search (${r.src})`);rebuildFilters();applyConfig();
+ btn.outerHTML='<span class="mut" style="font-size:13px">Added as "Needs research"</span>';toast(name+" added to the Hub as \"Needs research\".");dSearch();}
+async function siteCheck(c,b){if(!SY.url||!SY.code){toast("Connect Team sync first.");return;}b.disabled=true;b.textContent="Checking…";
+ try{const j=await syCall({action:"research",source:"site",q:c.domain,user:SY.who}),r=(j.results||[])[0]||{};
+  const line=r.blocked?r.note:`Website check ${TD}: payments ${r.payments?.join(", ")||"none named"}; crypto ${r.crypto?.join(", ")||"not mentioned"}; licences ${r.licences?.join(", ")||"none named"}${r.signals?.length?"; "+r.signals.join(", "):""}.`;
+  c.notes=[line,...(c.notes||[])];c.kw=[...new Set([...(c.kw||[]),...(r.payments||[]),...(r.crypto||[]),...(r.licences||[])])];
+  const L=LEADS.find(x=>x.id===c.id);if(L){L.notes=[line,L.notes].filter(Boolean).join(" | ");leadsSave();syQueue(`lead:${L.id}`,L);}
+  hlog(c.id,"Website checked");toast(r.blocked?"Not checked: "+r.note:"Website checked. Findings added to notes and keywords.");}
+ catch(e){toast(e.message);}dSearch();}
+$('lvgo').onclick=lvRun;$('lvq').addEventListener('keydown',e=>{if(e.key==="Enter"){e.preventDefault();lvRun();}});
+$('lvres').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b)lvAdd(+b.dataset.lv,b);});
 function dSources(){$('srctab').innerHTML=SRC.map(s=>`<tr><td><b>${s[0]}</b></td><td><span class="cost c${s[1]}">${s[1]}</span></td><td>${s[2]}</td><td>${s[3]}</td><td>${s[4]}</td><td>${s[5]}</td><td class="tn" style="white-space:nowrap">${s[8]}</td><td class="num">${s[9]}</td><td class="num">${s[10]?`<span class="cL">${s[10]}</span>`:"0"}</td><td class="num">${s[7]?`${s[6]} / ${s[7]}`:"—"}</td></tr>`).join('');
  const cl=SRC.find(s=>s[0]==="Claude API");cl[6]=runsToday();}
 
@@ -1369,7 +1410,7 @@ const ROLEMAP=[[/chief payments/i,"Chief Payments Officer"],[/head of payments|p
 let LEADS=[];try{LEADS=JSON.parse(localStorage.getItem('kx-leads')||'[]');}catch(e){LEADS=[];}
 const leadsSave=()=>{try{localStorage.setItem('kx-leads',JSON.stringify(LEADS));}catch(e){}};
 function leadToDC(r,id){const K=window.KCFG||{},C=cn(r.country),sup=(K.supported||[]).map(cn),exc=(K.excluded||[]).map(cn);
- const c={id,name:r.name,domain:cleanDom(r.domain||""),ind:r.industry||"Unknown",ctry:r.country||"Unknown",hq:r.country||"Unknown",ops:r.country||"Unknown",size:"Unknown",sizeSrc:"",cry:"Unknown",model:r.industry&&/marketplace/i.test(r.industry)?"Marketplace":"Unknown",mcc:"Not classified",kw:[],src:`Lead file · ${r.source}`,found:r.added||TD,status:"new",dup:crmMatch({name:r.name})>=0?crmMatch({name:r.name}):N,gate:r.country&&exc.includes(C)?"fail":sup.length?(sup.includes(C)?"pass":"pending"):"pending",
+ const c={id,name:r.name,domain:cleanDom(r.domain||""),ind:r.industry||"Unknown",ctry:r.country||"Unknown",hq:r.country||"Unknown",ops:r.country||"Unknown",size:"Unknown",sizeSrc:"",cry:"Unknown",model:r.industry&&/marketplace/i.test(r.industry)?"Marketplace":"Unknown",mcc:"Not classified",kw:[],src:r.file==="Live search"?r.source:`Lead file · ${r.source}`,found:r.added||TD,status:"new",dup:crmMatch({name:r.name})>=0?crmMatch({name:r.name}):N,gate:r.country&&exc.includes(C)?"fail":sup.length?(sup.includes(C)?"pass":"pending"):"pending",
   e:{tx:[N,"L"],infra:[N,"L"],crypto:[N,"L"],legit:[N,"L"],dm:[N,"L"],sig:[N,"L"],contact:[N,"L"]},notes:r.notes?[`From ${r.file}: ${r.notes}`]:[],gloria:false,ov:N,ovh:[],adj:[],imported:true,lead:r};
  c.gate0=c.gate;
  if(r.contact||r.role){const rm=ROLEMAP.find(([x])=>x.test(r.role||""));if(rm)(DMK[id]=DMK[id]||[]).push({role:rm[1],name:r.contact||N,title:r.role||rm[1],url:N,src:`Lead file ${r.file} (user-provided, unverified)`,srcUrl:N,verified:r.added||TD,conf:"L",method:"User-provided"});}

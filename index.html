@@ -45,7 +45,7 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 <div class="app">
 <aside class="side" id="side" aria-label="Main navigation">
 <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#17283A" stroke="#29384A"/><path d="M8 20 L13 10 L17 16 L22 8" fill="none" stroke="#20C997" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="8" r="2" fill="#D6B56D"/></svg><div><b>Kaskade</b><small>Merchant Intelligence</small></div></div>
-<div class="tg"><button id="tgSearch" title="Search (Ctrl K)" aria-label="Search, Ctrl K"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="tgOps" aria-pressed="false" title="Show operator tools" aria-label="Show operator tools"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.3-.4-.4-2.3z"/></svg></button><button id="tgNav" aria-pressed="false" title="Show menu labels" aria-label="Show menu labels"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button><button id="tgInfo" aria-pressed="false" title="Show explanations" aria-label="Show explanations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button></div>
+<div class="tg"><button id="tgSearch" title="Search (Ctrl K)" aria-label="Search, Ctrl K"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="tgOps" aria-pressed="false" title="Show operator tools" aria-label="Show operator tools"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.3-.4-.4-2.3z"/></svg></button><button id="tgNav" aria-pressed="false" title="Show menu labels" aria-label="Show menu labels"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button><button id="tgInfo" aria-pressed="false" title="Show explanations" aria-label="Show explanations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button><button id="tgHelp" title="How to use the Hub" aria-label="How to use the Hub"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg></button></div>
 <nav class="nav" id="nav"></nav>
 <div class="foot">Demo merchants are fictional. Real answers, leads and applications sync only through your private team sheet.</div>
 </aside>
@@ -337,6 +337,7 @@ body.lite .head p,body.lite .card>p.mut,body.lite .card>span.mut:not(.tn),body.l
 .todo .ic svg{width:15px;height:15px;fill:none;stroke:var(--tq);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.todo small{display:block;color:var(--mut);font-size:12px}
 .todo em{font-style:normal;font-size:12px;color:var(--tq);white-space:nowrap}
 .pal[hidden]{display:none!important}
+.gd{width:min(760px,100%);max-height:80vh;overflow:auto;padding:22px 24px}.gd h2{margin:0 0 4px;font-size:20px}.gd .gtabs{display:flex;gap:6px;margin:14px 0}.gd .gtabs button{background:var(--sf,#151c2b);border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer}.gd .gtabs button[aria-pressed=true]{border-color:var(--tq);color:var(--tq)}.gd ol{margin:0;padding-left:22px}.gd li{margin:0 0 12px;line-height:1.5}.gd li b{display:block}.gd a{color:var(--tq)}.gd .gx{float:right;background:none;border:0;color:inherit;font-size:22px;cursor:pointer}.gd .key{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-top:8px}
 .pal{position:fixed;inset:0;background:#05091299;z-index:40;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
 .palbox{width:min(620px,100%);background:var(--el);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px #0008;overflow:hidden}
 .palbox input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:16px 18px;font-size:17px;outline:none}
@@ -579,6 +580,32 @@ body.exec{font-size:16px}
 </main></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 <div class="pal qm" id="qm" hidden><div class="palbox qbox" role="dialog" aria-modal="true" aria-labelledby="qmt"><div class="qhd"><div><h2 id="qmt" style="font-size:22px"></h2><p class="mut" id="qms" style="margin:4px 0 0;font-size:14px"></p></div><button class="cbtn" id="qmx" aria-label="Close form"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="qbody" id="qmb"></div><div class="qft"><span id="qmp" style="font-size:13px" class="mut"></span><span class="msg" id="qmsg"></span><button class="btn" id="qmdone">Save and close</button></div></div></div>
+<div class="pal" id="guide" hidden><div class="palbox gd" role="dialog" aria-modal="true" aria-label="How to use the Hub"><button class="gx" id="gdx" aria-label="Close">×</button>
+<h2>How to use the Hub</h2><p class="mut" style="margin:0">Quick guide. Click any link to jump there. Press Esc to close.</p>
+<div class="gtabs"><button data-gt="max" aria-pressed="true">For Max (Simple view)</button><button data-gt="team" aria-pressed="false">For Nae &amp; Gloria (full tools)</button><button data-gt="key" aria-pressed="false">Icons &amp; labels</button></div>
+<div data-gp="max"><ol>
+<li><b>1. Start on Home</b>See what needs your decision, the next three merchants to call, and this week's numbers. <a href="#exec">Open Home</a></li>
+<li><b>2. Check the Call list</b>Merchants ranked by your rules: countries, $100k floor, iGaming and Forex first. Each shows why it's on the list. <a href="#calls">Open Call list</a></li>
+<li><b>3. Decide</b>Merchants Gloria marked "Ready for Max's review" appear under "Needs your decision" on Home. Approve or pass.</li>
+<li><b>4. Read a Briefing</b>One page per merchant: who they are, how they pay, fit with Kaskade, and open questions. <a href="#briefs">Open Briefings</a></li>
+<li><b>5. Review Applications</b>Merchants who applied on the website. Invite them to a call or mark "Not a fit". <a href="#inbound">Open Applications</a></li>
+<li><b>6. Answer your Questionnaire</b>Your answers set the rules the whole Hub uses. Unanswered items are shown in the weekly summary. <a href="#setup">Open Questionnaire</a></li>
+<li><b>7. Search anything</b>Press <b style="display:inline">/</b> or the magnifier to find a merchant or page fast.</li></ol></div>
+<div data-gp="team" hidden><ol>
+<li><b>1. Connect Team sync (once)</b>Questionnaire → Team sync. Paste the URL and team code, add your name. Everything then syncs every 15 seconds. <a href="#setup">Open</a></li>
+<li><b>2. Find new merchants</b>Discovery Engine → "Find new merchants · live, free sources". Pick iGaming or Forex, a source, then Run search. Click <i>Add to Hub</i> on good fits. <a href="#dsearch">Open Discovery</a></li>
+<li><b>3. Bring in your own lists</b>Import a CSV, Excel or JSON file of leads; duplicates are skipped. <a href="#import">Open Import</a></li>
+<li><b>4. Check inbound applications</b>New website applications land here within 15 seconds. <a href="#inbound">Open Inbound</a></li>
+<li><b>5. Research a merchant</b>On a merchant card: <i>Check website</i> (payments, crypto, licences), then <i>Intelligence profile</i> for evidence and score.</li>
+<li><b>6. Gloria: run the discovery call</b>Call list → pick a merchant → follow the call kit. Answers update the Fit check and score live. Set outcome to "Ready for Max's review" to send it to Max. <a href="#calls">Open Call list</a></li>
+<li><b>7. Score and hand off</b>Qualification shows Tier A/B/C. Promote approved merchants to the Strategic CRM (needs a second click to confirm). <a href="#qualify">Open Scoring</a></li>
+<li><b>8. Send Max the weekly summary</b>Call list → <i>Copy weekly summary for Max</i>, paste in Telegram or email.</li>
+<li><b>9. Settings</b>Email auto-reply and team alerts: Settings → Email. Sources and limits: Sources page. <a href="#settings">Open Settings</a></li></ol></div>
+<div data-gp="key" hidden><div class="key">
+<b>?</b><span>This guide</span><b>🔍</b><span>Search the Hub (shortcut: /)</span><b>☰</b><span>Show or hide menu labels</span><b>ⓘ</b><span>Show or hide explanations on each page</span><b>🔧</b><span>Operator tools: switch between Simple view and full tools</span>
+<b>Tier A / B / C</b><span>Fit score: A is 75+, B is 55–74, C below 55</span><b>Insufficient info</b><span>Less than 60% of the score is backed by evidence yet</span>
+<b>F · I · H · U</b><span>Evidence: Fact (confirmed), Indication, Hypothesis, Unknown</span><b>Excluded country</b><span>Outside Max's countries (US and OFAC list); can't be added</span><b>Needs research</b><span>New lead, not yet checked</span></div></div>
+</div></div>
 <div class="pal" id="pal" hidden><div class="palbox" role="dialog" aria-modal="true" aria-label="Search the Hub"><input id="palq" placeholder="Search merchants, pages and actions…" autocomplete="off" aria-label="Search"><div id="palr" role="listbox"></div><div class="palfoot">↑↓ to move · Enter to open · Esc to close</div></div></div>
 <div class="scrim" id="scrim" hidden></div>
 
@@ -1598,5 +1625,14 @@ addEventListener('hashchange',route);route();
   const k=key(c),b=h.querySelector('.cbtn'),m=isMin(c,k);c.classList.toggle('min',m);b.setAttribute('aria-expanded',!m);b.setAttribute('aria-label',(m?'Show ':'Hide ')+(h.querySelector('h3')?.textContent||'card'));});};
  document.addEventListener('click',e=>{const b=e.target.closest('.cbtn');if(!b)return;e.stopPropagation();const c=b.closest('.card'),k=key(c);P.min[k]=!isMin(c,k);save();deco();},true);
  addEventListener('hashchange',()=>setTimeout(deco,0));new MutationObserver(()=>{clearTimeout(deco.t);deco.t=setTimeout(deco,30)}).observe(document.querySelector('main'),{childList:true,subtree:true});deco();}
+
+/* Guide */
+const gdOpen=o=>{$('guide').hidden=!o;if(o){const ex=typeof isExec==="function"&&isExec();gdTab(ex?"max":"team");}};
+function gdTab(t){document.querySelectorAll('[data-gt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gt===t));document.querySelectorAll('[data-gp]').forEach(p=>p.hidden=p.dataset.gp!==t);}
+$('tgHelp').onclick=()=>gdOpen(true);$('gdx').onclick=()=>gdOpen(false);
+$('guide').addEventListener('click',e=>{if(e.target.id==="guide")gdOpen(false);const b=e.target.closest('[data-gt]');if(b)gdTab(b.dataset.gt);if(e.target.closest('a[href^="#"]'))gdOpen(false);});
+document.addEventListener('keydown',e=>{if(e.key==="Escape"&&!$('guide').hidden)gdOpen(false);});
+try{if(!localStorage.getItem('kx-guide')){localStorage.setItem('kx-guide','1');setTimeout(()=>gdOpen(true),600);}}catch(e){}
+
 }</script>
 </body></html>

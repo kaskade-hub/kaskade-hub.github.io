@@ -250,7 +250,7 @@ const WD_PRESETS = {
   crypto: ['Q25401607'],
   payments: ['Q1956140']
 };
-const CH_SIC = { igaming: '92000', forex: '66120,64999', gaming: '58210,62012', crypto: '66190', payments: '66190,64999' };
+const CH_SIC = { igaming: '92000', forex: '66120', gaming: '58210,62012', crypto: '66190', payments: '66190' };
 const GD_TERMS = {
   igaming: '(igaming OR "online casino" OR sportsbook OR "betting operator")',
   forex: '(forex OR "CFD broker" OR "FX broker")',

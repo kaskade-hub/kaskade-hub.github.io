@@ -45,7 +45,7 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 <div class="app">
 <aside class="side" id="side" aria-label="Main navigation">
 <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#17283A" stroke="#29384A"/><path d="M8 20 L13 10 L17 16 L22 8" fill="none" stroke="#20C997" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="8" r="2" fill="#D6B56D"/></svg><div><b>Kaskade</b><small>Merchant Intelligence</small></div></div>
-<div class="tg"><button id="tgSearch" title="Search (Ctrl K)" aria-label="Search, Ctrl K"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="tgNav" aria-pressed="false" title="Show menu labels" aria-label="Show menu labels"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button><button id="tgInfo" aria-pressed="false" title="Show explanations" aria-label="Show explanations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button></div>
+<div class="tg"><button id="tgSearch" title="Search (Ctrl K)" aria-label="Search, Ctrl K"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="tgOps" aria-pressed="false" title="Show operator tools" aria-label="Show operator tools"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.3-.4-.4-2.3z"/></svg></button><button id="tgNav" aria-pressed="false" title="Show menu labels" aria-label="Show menu labels"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button><button id="tgInfo" aria-pressed="false" title="Show explanations" aria-label="Show explanations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button></div>
 <nav class="nav" id="nav"></nav>
 <div class="foot">Discovery prototype. All records are demonstration data. No external services are connected.</div>
 </aside>
@@ -307,7 +307,7 @@ details.crit summary{cursor:pointer;font-weight:600;padding:6px 0;min-height:36p
  body:not(.wide) .brand b,body:not(.wide) .brand small,body:not(.wide) .nav span,body:not(.wide) .side .foot,body:not(.wide) .ngrp{display:none}
  body:not(.wide) .nav a{justify-content:center}body:not(.wide) .brand{justify-content:center;padding-inline:0}
  body:not(.wide) .ngrp+a{margin-top:10px;box-shadow:0 -1px 0 var(--line)}body:not(.wide) .ngrp+a[aria-current]{box-shadow:inset 2px 0 0 var(--em),0 -1px 0 var(--line)}}
-@media(min-width:701px) and (max-width:1100px){body.wide .app{grid-template-columns:248px minmax(0,1fr)}body.wide .brand b,body.wide .brand small,body.wide .nav span,body.wide .ngrp{display:block}body.wide .nav a{justify-content:flex-start}}
+@media(min-width:701px) and (max-width:1100px){body.wide:not(.exec) .app{grid-template-columns:248px minmax(0,1fr)}body.wide:not(.exec) .brand b,body.wide:not(.exec) .brand small,body.wide:not(.exec) .nav span,body.wide:not(.exec) .ngrp{display:block}body.wide:not(.exec) .nav a{justify-content:flex-start}}
 .tg{display:flex;gap:6px;padding:0 6px 12px;flex-wrap:wrap}
 body:not(.wide) .tg{flex-direction:column;align-items:center}
 .tg button{background:var(--card);border:1px solid var(--line);border-radius:8px;width:40px;height:40px;display:grid;place-items:center;color:var(--mut)}
@@ -337,6 +337,15 @@ body.lite .head p,body.lite .card>p.mut,body.lite .card>span.mut:not(.tn),body.l
 .pr{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:15px}.pr small{color:var(--mut);font-size:12px;white-space:nowrap}
 .pr[aria-selected=true]{background:var(--card);box-shadow:inset 2px 0 0 var(--em)}
 .palfoot{font-size:12px;color:var(--mut);padding:8px 16px;border-top:1px solid var(--line)}
+body.exec{font-size:16px}
+.xr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.xr:first-child{border:0}.xr:hover b{color:var(--tq)}
+.xs{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;background:var(--bg2);border:2px solid var(--tq)}
+.xs.na{border-color:var(--line);color:var(--mut);font-size:13px}
+.xr b{font-size:16px;display:block}.xr small{display:block;color:var(--mut);font-size:14px;margin-top:2px}
+.xl{font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px;white-space:nowrap;background:#20C99720;color:#2fd68f}.xl.b{background:#43D9C31a;color:var(--tq)}.xl.n{background:#94A3B81f;color:var(--mut)}
+.xbtn{background:var(--em);color:#06261c;border-radius:8px;padding:9px 14px;font-weight:600;font-size:14px;white-space:nowrap}
+@media(max-width:600px){.xr{grid-template-columns:44px minmax(0,1fr)}.xr>:last-child{grid-column:2;justify-self:start}.xs{width:44px;height:44px;font-size:15px}}
 .brief{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px}
 </style>
 
@@ -473,6 +482,15 @@ body.lite .head p,body.lite .card>p.mut,body.lite .card>span.mut:not(.tn),body.l
 </div>
 </section>
 
+<section class="view" id="v-exec">
+<div class="head"><div><span class="demo">Demonstration data · fictional merchants</span><h1>Merchants for your review</h1></div></div>
+<div id="featExec"></div>
+<div class="bento" style="margin-top:14px">
+<div class="card s5"><div class="ch"><h3>Needs your decision</h3></div><div id="xdec"></div></div>
+<div class="card s7"><div class="ch"><h3>Other strong merchants</h3><a class="go" href="#strategic">See all →</a></div><div id="xtop"></div></div>
+<div class="card s12"><div class="ch"><h3>Latest briefings</h3><a class="go" href="#briefs">All briefings →</a></div><div id="xbriefs" class="road"></div></div>
+</div>
+</section>
 <section class="view" id="v-briefs">
 <div class="head"><div><span class="demo">Demonstration data</span><h1>Merchant briefings</h1><p>Short, evidence-labelled briefings for Max to read before an introduction. Generating one uses a single Claude run, then it's cached.</p></div></div>
 <div class="bento"><div class="card s7"><div class="ch"><h3>Generated briefings</h3></div><div id="brlist" style="display:flex;flex-direction:column;gap:8px"></div></div>
@@ -493,7 +511,7 @@ outreach:'<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',pipeline:'<path d="
 reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'};
 const NAV=[["home","Home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["gear","Settings","settings"]];
 Object.assign(ICON,{discovery:'<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',dsearch:'<circle cx="10" cy="10" r="6"/><path d="m20 20-5.5-5.5M7.5 10h5M10 7.5v5"/>',sources:'<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>',webres:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/>',dsignals:'<path d="M4 18a8 8 0 0 1 16 0"/><path d="M8 18a4 4 0 0 1 8 0"/><circle cx="12" cy="18" r="1"/>',airesearch:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 12h4"/>',qualify:'<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20v-9"/>',usage:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',dmf:'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.3 0 2.5.3 3.5 1"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="m19.5 18.5 2 2"/>',sfh:'<path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'});
-Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings});
+Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings,ask:ICON.intel});
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -815,8 +833,8 @@ function featured(elId){const el=$(elId);if(!el)return;const c=byId(FEAT);if(!c)
  const st=(k)=>{const[v,cf]=c.e[k];return v==null?'<span class="pill pN">No evidence</span>':cf==="H"?'<span class="pill pV">Verified</span>':cf==="M"?'<span class="pill pE">Partly verified</span>':'<span class="pill pU">Unverified</span>'};
  const gate=c.gate==="pass"?'<span class="pill pE">Eligible in demo</span>':c.gate==="fail"?'<span class="pill pU">Not eligible</span>':'<span class="pill pN">Pending</span>';
  const steps=c.steps||missingOf(c).slice(0,4).map(m=>`Find ${m[1].charAt(0).toLowerCase()+m[1].slice(1)}`);
- const tierTxt=q.t==="Insufficient"?"INSUFFICIENT INFO":q.t==="Disqualified"?"DISQUALIFIED":"TIER "+q.t;
- el.innerHTML=`<div class="feat"><div class="fh"><div><div class="eyebrow">STRATEGIC ACCOUNT / DEMO</div><h2><a href="#c${c.id}" style="color:inherit;text-decoration:none">${esc(c.name)}</a></h2><div class="subl">${c.illustrative?"Illustrative company":"Demo company"} · ${esc(c.ind)} · ${esc(c.ops)}</div></div><span class="pill pT" title="${esc(TL[q.t])}">${tierTxt}</span></div>
+ const tierTxt=q.t==="Insufficient"?"INSUFFICIENT INFO":q.t==="Disqualified"?"DISQUALIFIED":"TIER "+q.t;const tierShow=document.body.classList.contains("exec")?({A:"Strong fit",B:"Possible fit",C:"Nurture",Insufficient:"Needs research",Disqualified:"Not eligible"})[q.t]:tierTxt;
+ el.innerHTML=`<div class="feat"><div class="fh"><div><div class="eyebrow">STRATEGIC ACCOUNT / DEMO</div><h2><a href="#c${c.id}" style="color:inherit;text-decoration:none">${esc(c.name)}</a></h2><div class="subl">${c.illustrative?"Illustrative company":"Demo company"} · ${esc(c.ind)} · ${esc(c.ops)}</div></div><span class="pill pT" title="${esc(TL[q.t])}">${tierShow}</span></div>
  <div class="fcol"><div class="ftiles"><div class="ftile"><div class="eyebrow">FIT SCORE</div><b class="sc2">${q.pts??"—"}/100</b><small>${q.cov}% of the score evidenced · ${esc(TL[q.t])}</small></div>
  <div class="ftile"><div class="eyebrow">PROCESSING POTENTIAL</div><b>${fin&&fin[2]==="F"?"See filing":"Unknown"}</b><small>${fin&&fin[2]==="F"?esc(fin[3]):"Requires verification"}</small></div></div>
  <div class="fbox"><h3>Payment intelligence</h3><div class="frow"><span>Payment infrastructure</span>${st("infra")}</div><div class="frow"><span>Crypto readiness</span>${st("crypto")}</div><div class="frow"><span>Geographic eligibility</span>${gate}</div></div></div>
@@ -1035,8 +1053,8 @@ function cprof(id){const c=byId(id);if(!c)return;const q=dqual(c),r=repOf(c),w=c
  <div class="card"><h3>Payment infrastructure observations</h3>${[wf("Payment methods"),wf("Checkout technology clue")].filter(Boolean).map(x=>line(x[2],"F",`${c.web.url+x[0]} · retrieved ${x[3]}`)).join('')||(repF(c,"Payment infrastructure clues")?line(repF(c,"Payment infrastructure clues")[1],repF(c,"Payment infrastructure clues")[2],repF(c,"Payment infrastructure clues")[3]):line("No observations yet. Run Web Intelligence on this company.","U",""))}</div>
  <div class="card"><h3>Crypto readiness indicators</h3>${line(c.cry==="Documented"?"Publicly documented crypto or stablecoin use.":c.cry==="Not documented"?"No documented crypto acceptance.":"Unknown. No evidence either way.",c.cry==="Documented"?"F":"U",(S.find(s=>s[2]==="Crypto payment adoption")||[])[4]||"")}${repF(c,"Crypto readiness indicators")&&repF(c,"Crypto readiness indicators")[2]==="I"?line(repF(c,"Crypto readiness indicators")[1],"I",repF(c,"Crypto readiness indicators")[3]):""}</div>
  <div class="card"><h3>Potential Kaskade use cases</h3>${line(useCase(c),"I","")}${line(hypo(c),"H","Test on the first conversation")}</div>
- <div class="card"><h3>Market signals</h3>${S.map(s=>line(`${s[3]} (${SIGSHORT[s[2]]}). ${s[5]}.`,s[6]==="Verified"?"F":"U",`${s[4]} · ${s[0]}`)).join('')||line("No signals on file.","U","")}</div>
- <div class="card"><h3>Research evidence</h3>${r?r.map(x=>line(`${x[0]}: ${x[1]}`,x[2],x[3])).join(''):line("No research summary yet.","U","")}${w.map(x=>line(`${x[1]}: ${x[2]}`,/^None/.test(x[2])?"U":"F",`${c.web.url+x[0]} · retrieved ${x[3]}`)).join('')}</div>
+ <div class="card" data-def="min"><div class="ch"><h3>Market signals</h3></div>${S.map(s=>line(`${s[3]} (${SIGSHORT[s[2]]}). ${s[5]}.`,s[6]==="Verified"?"F":"U",`${s[4]} · ${s[0]}`)).join('')||line("No signals on file.","U","")}</div>
+ <div class="card" data-def="min"><div class="ch"><h3>Research evidence</h3></div>${r?r.map(x=>line(`${x[0]}: ${x[1]}`,x[2],x[3])).join(''):line("No research summary yet.","U","")}${w.map(x=>line(`${x[1]}: ${x[2]}`,/^None/.test(x[2])?"U":"F",`${c.web.url+x[0]} · retrieved ${x[3]}`)).join('')}</div>
  </div><div style="display:flex;flex-direction:column;gap:14px">
  <div class="card ai"><div class="ch"><h3>Executive briefing for Max</h3><span class="aitag">AI-generated</span></div><div id="bbox">${c.brief?`<div class="brief">${c.brief.lines.map(([k,v,t])=>line(`${k}: ${v}`,t,"")).join('')}</div><small class="mut">Generated ${esc(c.brief.d)} · cached</small>`:'<p class="mut" style="margin:0;font-size:14px">No briefing yet. It uses 1 of today\'s Claude runs and draws only on the evidence on this page.</p>'}</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="genb">${c.brief?"Regenerate Merchant Briefing":"Generate Merchant Briefing"}</button>${c.brief?'<button class="btn sec" id="copyb">Copy briefing</button>':""}</div><span class="msg" id="bmsg"></span></div>
@@ -1046,7 +1064,7 @@ function cprof(id){const c=byId(id);if(!c)return;const q=dqual(c),r=repOf(c),w=c
  <div class="card"><div class="ch"><h3>Decision-makers</h3><button class="go" data-dmgo="${c.id}">Decision Maker Finder →</button></div>${D.length?D.map(p=>line(`${p.name||"Name not sourced"} · ${p.title}`,p.method==="Public source"&&p.conf==="H"?"F":"I",`${p.src} · verified ${p.verified}`)).join(''):line("No decision-makers identified yet. Roles to research: CFO, Head of Payments.","U","")}</div>
  <div class="card"><h3>Missing information</h3>${miss.map(([k,v])=>line(`${k}: ${v}`,"U","")).join('')||line("No major gaps.","I","")}</div>
  <div class="card"><h3>Recommended next steps</h3>${line(nextAct(c),"I","")}${c.status!=="promoted"&&c.gate==="pass"&&["A","B"].includes(q.t)?line("Eligible for promotion to the Strategic CRM after human approval.","I",""):""}</div>
- <div class="card"><h3>Research history</h3><div class="hist">${HIST.filter(h=>h.id===c.id).map(h=>`<div class="h-i">${esc(h.a)}<small>${esc(h.d)}</small></div>`).join('')}</div></div>
+ <div class="card" data-def="min"><div class="ch"><h3>Research history</h3></div><div class="hist">${HIST.filter(h=>h.id===c.id).map(h=>`<div class="h-i">${esc(h.a)}<small>${esc(h.d)}</small></div>`).join('')}</div></div>
  </div></div>`;
  $('genb').onclick=()=>{if(!charge("Merchant briefing",c.id,2400,460)){$('bmsg').textContent="Daily cap reached.";return;}c.brief=makeBrief(c);BRIEFS.unshift({id:c.id,d:c.brief.d});hlog(c.id,"Merchant briefing generated");cprof(id);$('bmsg').textContent="Simulated briefing generated from this page's evidence. No API call was made.";};
  if($('copyb'))$('copyb').onclick=async()=>{try{await navigator.clipboard.writeText(briefText(c));$('bmsg').textContent="Briefing copied.";}catch(e){$('bmsg').textContent="Copy isn't available here.";}};}
@@ -1061,12 +1079,14 @@ const RENDER={overview,intel,strategic,people,outreach,pipeline,signals,discover
 RENDER.overview=()=>{overview();featured("featCrm");};
 
 /* Journey navigation, sub-pages, Today, briefings, command search */
-const GROUP={discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
+const GROUP={exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
 const SUBS={research:[["airesearch","AI agent"],["webres","Website"]],score:[["qualify","Whale scoring"],["lab","CRM scorecard"]],handoff:[["sfh","Salesforce"],["outreach","Outreach approvals"],["pipeline","Pipeline"]],accounts:[["intel","All accounts"],["strategic","Strategic"],["overview","Summary"]],signals:[["dsignals","Signal feed"],["crmsignals","CRM signals"]],people:[["dmf","Role map"],["people","CRM contacts"]],gear:[["settings","Settings"],["sources","Connectors"],["usage","Developer Mode"],["reports","Reports & questions"]]};
 const readyBrief=()=>liveDC().filter(c=>!c.brief&&c.gate==="pass"&&["A","B"].includes(dqual(c).t));
 function navCounts(){return{find:liveDC().filter(c=>c.status==="new").length,research:liveDC().filter(c=>c.status==="saved"||c.status==="ai").length,score:liveDC().filter(c=>dqual(c).t==="Insufficient").length,briefs:readyBrief().length,handoff:M.filter(m=>m.st===3&&!m.approved&&m.tier==="A").length,people:liveDC().filter(c=>["A","B"].includes(dqual(c).t)&&!(DMK[c.id]||[]).some(d=>d.name)).length};}
-function renderNav(g){const n=navCounts();$('nav').innerHTML=NAV.map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
-function renderSub(g,v){const S=SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
+const XNAV=[["home","Home","home"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["ask","Search","search"]];
+const isExec=()=>document.body.classList.contains("exec");
+function renderNav(g){const n=isExec()?{}:navCounts();$('nav').innerHTML=(isExec()?XNAV:NAV).map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
+function renderSub(g,v){const S=isExec()?null:SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
 const TI={verify:'<path d="M5 12.5 10 17l9-10"/>',ai:ICON.airesearch,brief:ICON.briefs,dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',follow:'<path d="M4 12h12M12 6l6 6-6 6"/>',person:ICON.people};
 function todayItems(){const T=[];
  M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved).forEach(m=>T.push(["verify",`Approve outreach for ${m.n}`,"Verified Tier A, draft waiting","#m"+m.i,"Review"]));
@@ -1079,6 +1099,17 @@ function renderToday(){const T=todayItems();$('dtodayn').textContent=T.length?`$
  $('dtoday').innerHTML=T.slice(0,6).map(([i,t,d,h,cta,ag])=>`<a class="todo" href="${h}" ${ag?`data-agent="${ag}"`:""}><span class="ic">${svg(TI[i])}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span><em>${cta} →</em></a>`).join('')||'<p class="mut" style="margin:0">Nothing needs you right now.</p>';}
 function dBriefs(){$('brlist').innerHTML=BRIEFS.map(b=>{const c=byId(b.id);return `<a href="#c${c.id}" class="rc" style="text-decoration:none;color:inherit"><div class="ch"><h3>${esc(c.name)}</h3>${dTier(dqual(c).t,1)}</div><span class="meta">Generated ${esc(b.d)} · ${esc(c.ind)}</span><span style="font-size:14px">${esc(c.brief.lines[1][1])}</span></a>`}).join('')||'<p class="mut" style="margin:0">No briefings yet.</p>';
  $('brready').innerHTML=readyBrief().map(c=>`<div class="rc" style="padding:12px"><div class="ch"><h3><a href="#c${c.id}" style="color:inherit">${esc(c.name)}</a></h3>${dTier(dqual(c).t)}</div><div><button class="btn sm" data-fbrief="${c.id}">Generate briefing</button></div></div>`).join('')||'<p class="mut" style="margin:0">Every qualified account has a briefing.</p>';}
+
+const PLAIN={A:["Strong fit",""],B:["Possible fit","b"],C:["Nurture","n"],Insufficient:["Needs research","n"],Disqualified:["Not eligible","n"],DQ:["Not eligible","n"]};
+const xl=t=>`<span class="xl ${PLAIN[t][1]}">${PLAIN[t][0]}</span>`;
+function dExec(){featured("featExec");
+ const D=[...M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved).map(m=>[`Approve outreach to ${m.n}`,"Verified strong fit. A draft message is waiting.","#m"+m.i,"Review"]),
+  ...liveDC().filter(c=>dqual(c).t==="A"&&c.status!=="promoted"&&c.dup==null&&c.id!==FEAT).map(c=>[`Decide whether to pursue ${c.name}`,useCase(c),"#c"+c.id,"Review"])];
+ $('xdec').innerHTML=D.slice(0,4).map(([t,d,h,b])=>`<a class="xr" href="${h}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="xbtn">${b}</span></a>`).join('')||'<p class="mut" style="margin:0">Nothing needs your decision right now.</p>';
+ const L=[...M.filter(m=>!m.dq).map(m=>({n:m.n,sc:m.score,t:m.tier,r:m.next,h:"#m"+m.i})),...liveDC().filter(c=>c.status!=="promoted"&&c.dup==null&&c.id!==FEAT&&["A","B"].includes(dqual(c).t)).map(c=>({n:c.name,sc:dqual(c).pts,t:dqual(c).t,r:useCase(c),h:"#c"+c.id}))].sort((a,b)=>(b.sc??0)-(a.sc??0)).slice(0,5);
+ $('xtop').innerHTML=L.map(x=>`<a class="xr" href="${x.h}"><span class="xs">${x.sc??"—"}</span><span><b>${esc(x.n)}</b><small>${esc(x.r)}</small></span>${xl(x.t)}</a>`).join('');
+ $('xbriefs').innerHTML=BRIEFS.slice(0,3).map(b=>{const c=byId(b.id);return `<a href="#c${c.id}" class="mod" style="text-decoration:none"><b>${esc(c.name)}</b><span>${esc(c.brief.lines[1][1])}</span><em>Read briefing →</em></a>`}).join('')||'<p class="mut" style="margin:0">No briefings yet.</p>';}
+RENDER.exec=dExec;
 RENDER.briefs=dBriefs;
 {const _o=RENDER.discovery;RENDER.discovery=()=>{_o();renderToday();};}
 /* Command search (Ctrl K) */
@@ -1101,7 +1132,9 @@ document.addEventListener('keydown',e=>{const open=!$('pal').hidden;
  if(!open&&e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();palOpen();return;}
  if(!open)return;if(e.key==="Escape")palClose();else if(e.key==="ArrowDown"){e.preventDefault();palSel=Math.min(palSel+1,palRes.length-1);palRender();}else if(e.key==="ArrowUp"){e.preventDefault();palSel=Math.max(palSel-1,0);palRender();}else if(e.key==="Enter"){e.preventDefault();palGo(palSel);}});
 function route(){let h=location.hash.slice(1);const AL={"":"discovery",home:"discovery",signals:"dsignals",crmsignals:"signals"};h=AL[h]??h;
- let v=document.getElementById('v-'+h)&&h!=="profile"&&h!=="cprof"?h:"discovery";
+ if(h==="search"){history.replaceState(null,"",location.pathname+"#home");h="discovery";setTimeout(palOpen,0);}
+ if(isExec()&&h==="discovery")h="exec";
+ let v=document.getElementById('v-'+h)&&h!=="profile"&&h!=="cprof"?h:(isExec()?"exec":"discovery");
  const pm=/^m(\d+)$/.exec(h),pc=/^c(\d+)$/.exec(h);if(pc&&byId(+pc[1])){v="cprof";cprof(+pc[1]);}else if(pm&&M[+pm[1]]){v="profile";profile(+pm[1]);}else RENDER[v]&&RENDER[v]();
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
  const g=GROUP[v]||"home";renderNav(g);renderSub(g,v);
@@ -1111,10 +1144,11 @@ addEventListener('hashchange',route);route();
 /* View preferences: icon rail, explanations, collapsed cards */
 {const P=(()=>{try{return JSON.parse(localStorage.getItem('kx-ui')||'{}')}catch(e){return{}}})();P.min=P.min||{};
  const save=()=>{try{localStorage.setItem('kx-ui',JSON.stringify(P))}catch(e){}};
- const apply=()=>{document.body.classList.toggle('wide',!!P.wide);document.body.classList.toggle('lite',!P.info);
+ const apply=()=>{document.body.classList.toggle('exec',!P.ops);document.body.classList.toggle('wide',P.wide??!P.ops);$('tgOps').setAttribute('aria-pressed',!!P.ops);$('tgOps').title=P.ops?'Back to simple view':'Show operator tools';$('tgOps').setAttribute('aria-label',$('tgOps').title);document.body.classList.toggle('lite',!P.info);
   $('tgNav').setAttribute('aria-pressed',!!P.wide);$('tgNav').title=P.wide?"Hide menu labels":"Show menu labels";
   $('tgInfo').setAttribute('aria-pressed',!!P.info);$('tgInfo').title=P.info?"Hide explanations":"Show explanations";};
- $('tgNav').onclick=()=>{P.wide=!P.wide;save();apply();};$('tgInfo').onclick=()=>{P.info=!P.info;save();apply();};apply();
+ $('tgOps').onclick=()=>{P.ops=!P.ops;delete P.wide;save();apply();if(!P.ops&&GROUP[document.querySelector('.view.on')?.id.slice(2)]!=='home'){}window.dispatchEvent(new HashChangeEvent('hashchange'));toast(P.ops?'Operator tools on.':'Simple view.');};
+ $('tgNav').onclick=()=>{P.wide=!(P.wide??!P.ops);save();apply();};$('tgInfo').onclick=()=>{P.info=!P.info;save();apply();};apply();window.dispatchEvent(new HashChangeEvent('hashchange'));
  const isMin=(c,k)=>k in P.min?!!P.min[k]:c.dataset.def==='min';
  const chev='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
  const key=c=>(c.closest('.view')?.id||'')+':'+(c.querySelector('.ch h3')?.textContent||'').trim().slice(0,40);

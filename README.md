@@ -30,3 +30,7 @@ npx serve .
 - Track B (private repo, Supabase, live connectors, Claude API): awaiting approval and Kaskade's inputs
 
 Demo interactions (stage changes, merges, promotions, notes, overrides) last only until the page is reloaded. Saved searches are kept in your browser.
+
+## Team sync (private Google Sheet)
+
+`backend/Code.gs` is a Google Apps Script web app that stores questionnaire answers, Gloria's validations and imported leads in a private Google Sheet, so the team sees each other's changes within seconds. Setup steps are at the top of the file and in the Hub under Questionnaire → Team sync. No keys or data are stored in this repository: the Web app URL and team access code are entered in each person's browser.

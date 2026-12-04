@@ -1430,7 +1430,7 @@ let SY={url:"",code:"",who:"",on:false,since:0};try{Object.assign(SY,JSON.parse(
 const sySave=()=>{try{localStorage.setItem('kx-sync',JSON.stringify(SY));}catch(e){}};
 const syQ=new Map();let syT=null,syTimer=null,syBusy=false;
 function syStatus(t,bad){document.querySelectorAll('.systat').forEach(el=>{el.textContent=t;el.className="systat "+(bad?"utag":SY.on?"vtag":"utag");if(bad)el.style.color="var(--amb)";else el.style.color="";});}
-async function syCall(body){const r=await fetch(SY.url,{method:"POST",body:JSON.stringify({...body,key:SY.code}),redirect:"follow"});const j=await r.json();if(!j.ok)throw new Error(j.error==="unauthorised"?"The access code isn't right.":(j.error||"Sync error"));return j;}
+async function syCall(body,retry=1){let r;try{r=await fetch(SY.url,{method:"POST",body:JSON.stringify({...body,key:SY.code}),redirect:"follow"});}catch(e){if(retry){await new Promise(z=>setTimeout(z,1500));return syCall(body,retry-1);}throw new Error("Couldn't reach the team backend. Check your connection and try again.");}const j=await r.json();if(!j.ok)throw new Error(j.error==="unauthorised"?"The access code isn't right.":(j.error||"Sync error"));return j;}
 function syQueue(k,v){if(!SY.on)return;syQ.set(k,v??null);clearTimeout(syT);syT=setTimeout(syFlush,700);syStatus("Saving…");}
 async function syFlush(){if(!syQ.size)return;const items=[...syQ].map(([k,v])=>({k,v}));syQ.clear();try{await syCall({action:"push",user:SY.who||"Unknown",items});syStatus("Synced");}catch(e){items.forEach(i=>{if(!syQ.has(i.k))syQ.set(i.k,i.v);});syStatus("Offline · will retry",1);clearTimeout(syT);syT=setTimeout(syFlush,10000);}}
 function syMerge(items){let changed=false;const by=new Set();

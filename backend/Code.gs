@@ -287,10 +287,11 @@ function research_(user, b) {
 
 function getJson_(url, opt) {
   const o = { muteHttpExceptions: true, headers: (opt && opt.headers) || { 'User-Agent': UA, 'Accept': 'application/json' } };
-  const r = UrlFetchApp.fetch(url, o);
+  let r = UrlFetchApp.fetch(url, o);
+  if (r.getResponseCode() === 429) { Utilities.sleep(6000); r = UrlFetchApp.fetch(url, o); }
   const code = r.getResponseCode();
   if (code === 401) throw new Error('The source rejected the key. Check CH_KEY in Script properties.');
-  if (code === 429) throw new Error('The source is rate-limiting us. Wait a minute and try again.');
+  if (code === 429) throw new Error('This source is busy (it limits shared Google servers). Try again in a few minutes, or use another source.');
   if (code >= 400) throw new Error('Source returned HTTP ' + code);
   const t = r.getContentText();
   try { return JSON.parse(t); } catch (e) { throw new Error('The source sent an unreadable answer. Try again shortly.'); }

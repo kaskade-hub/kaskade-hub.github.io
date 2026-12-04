@@ -272,7 +272,7 @@ function research_(user, b) {
   let results;
   try {
     if (src === 'wikidata') results = wikidata_(preset, q);
-    else if (src === 'gdelt') results = gdelt_(preset, q);
+    else if (src === 'gdelt') { try { results = gdelt_(preset, q); } catch (e) { results = []; } if (!results.length) results = newsRss_(preset, q); }
     else if (src === 'ch') results = companiesHouse_(preset, q, props.getProperty('CH_KEY'));
     else if (src === 'site') results = site_(q);
     else return { ok: false, error: 'unknown source' };
@@ -381,6 +381,20 @@ function site_(domain) {
     signals: find([['Mentions payment problems', 'payment issues|withdrawal delays|deposit problems'], ['Hiring', 'careers|we.?re hiring|join our team'], ['Affiliate program', 'affiliate'], ['Multi-currency', 'multi.?currency|currencies']]),
     note: 'Homepage read once, politely. Keywords only; no personal data kept.'
   }];
+}
+
+function newsRss_(preset, q) {
+  const base = { igaming: 'igaming OR "online casino" OR sportsbook', forex: 'forex broker OR "CFD broker"', gaming: '"game studio" OR esports', crypto: '"crypto exchange" OR stablecoin', payments: '"payment provider" OR "payment gateway"' }[preset] || '';
+  const query = [base ? '(' + base + ')' : '', q ? '"' + q.replace(/"/g, '') + '"' : '', '(payments OR expansion OR licence OR license)', 'when:90d'].filter(String).join(' ');
+  const r = UrlFetchApp.fetch('https://news.google.com/rss/search?hl=en&gl=US&ceid=US:en&q=' + encodeURIComponent(query), { muteHttpExceptions: true, headers: { 'User-Agent': UA } });
+  if (r.getResponseCode() >= 400) throw new Error('News sources are busy right now. Try again in a few minutes.');
+  const items = XmlService.parse(r.getContentText()).getRootElement().getChild('channel').getChildren('item');
+  return items.slice(0, 50).map(function (it) {
+    const srcEl = it.getChild('source');
+    const d = new Date(it.getChildText('pubDate'));
+    return { title: it.getChildText('title'), url: it.getChildText('link'), domain: srcEl ? srcEl.getText() : '', country: '',
+      date: isNaN(d) ? '' : Utilities.formatDate(d, 'UTC', 'yyyyMMdd'), src: 'News' };
+  });
 }
 
 /** Run once from the editor after pasting this version, to approve outside requests. */

@@ -41,6 +41,7 @@ function setup() {
   if (!props.getProperty('TEAM_KEY')) {
     props.setProperty('TEAM_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   }
+  props.setProperty('SHEET_ID', book_().getId()); // remembered, so pasting a new version keeps the link
   sheet_('Store', STORE);
   sheet_('Activity', ACTIVITY);
   sheet_('Inbound', INBOUND);
@@ -213,7 +214,8 @@ function testEmail() {
 }
 
 function book_() {
-  return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  const id = SHEET_ID || PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
 }
 
 function sheet_(name, headers) {

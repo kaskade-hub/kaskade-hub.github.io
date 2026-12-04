@@ -286,7 +286,7 @@ function research_(user, b) {
 }
 
 function getJson_(url, opt) {
-  const o = Object.assign({ muteHttpExceptions: true, headers: { 'User-Agent': UA, 'Accept': 'application/json' } }, opt || {});
+  const o = { muteHttpExceptions: true, headers: (opt && opt.headers) || { 'User-Agent': UA, 'Accept': 'application/json' } };
   const r = UrlFetchApp.fetch(url, o);
   const code = r.getResponseCode();
   if (code === 401) throw new Error('The source rejected the key. Check CH_KEY in Script properties.');

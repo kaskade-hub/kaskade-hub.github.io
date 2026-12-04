@@ -47,7 +47,7 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#17283A" stroke="#29384A"/><path d="M8 20 L13 10 L17 16 L22 8" fill="none" stroke="#20C997" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="8" r="2" fill="#D6B56D"/></svg><div><b>Kaskade</b><small>Merchant Intelligence</small></div></div>
 <div class="tg"><button id="tgSearch" title="Search (Ctrl K)" aria-label="Search, Ctrl K"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="tgOps" aria-pressed="false" title="Show operator tools" aria-label="Show operator tools"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.3-.4-.4-2.3z"/></svg></button><button id="tgNav" aria-pressed="false" title="Show menu labels" aria-label="Show menu labels"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button><button id="tgInfo" aria-pressed="false" title="Show explanations" aria-label="Show explanations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button></div>
 <nav class="nav" id="nav"></nav>
-<div class="foot">Discovery prototype. All records are demonstration data. No external services are connected.</div>
+<div class="foot">Demo merchants are fictional. Real answers, leads and applications sync only through your private team sheet.</div>
 </aside>
 <div>
 <div class="top"><button class="iconbtn" id="menu" aria-label="Open navigation" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><b>Kaskade</b><span class="mut" style="font-size:13px">Merchant Intelligence</span></div>
@@ -365,6 +365,12 @@ body.exec{font-size:16px}
 .sbn{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;background:#163a37;border:1px solid #20C99744;border-radius:12px;padding:12px 16px;margin-bottom:14px;color:var(--ink);text-decoration:none}
 .sbn svg{width:22px;height:22px;fill:none;stroke:var(--em);stroke-width:1.7}.sbn small{display:block;color:var(--mut);font-size:13px}.sbn em{font-style:normal;color:var(--em);font-weight:600;white-space:nowrap}
 @media(max-width:600px){.qrow{grid-template-columns:minmax(0,1fr)}.sbn{grid-template-columns:minmax(0,1fr)}.sbn>span:first-child{display:none}}
+.ck{display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:start}.ck:first-child{border:0}
+.ck .k{color:var(--mut);font-size:13px;font-weight:600}.ck>span:last-child{max-width:140px;text-align:right}.ok{color:var(--em);font-weight:700}.no{color:var(--red);font-weight:700}.un{color:var(--amb);font-weight:700}
+@media(max-width:600px){.ck{grid-template-columns:minmax(0,1fr) auto}.ck .k{grid-column:1/-1}}
+.crow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 8px;border-top:1px solid var(--line);cursor:pointer;border-radius:8px}.crow:first-child{border-top:0}
+.crow:hover,.crow[aria-current]{background:var(--el)}.crow b{display:block;font-size:15px}.crow small{color:var(--mut);font-size:13px}
+.rk{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--bg2);border:1.5px solid var(--tq)}
 .brief{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px}
 </style>
 
@@ -507,6 +513,7 @@ body.exec{font-size:16px}
 <div id="featExec"></div>
 <div class="bento" style="margin-top:14px">
 <div class="card s5"><div class="ch"><h3>Needs your decision</h3></div><div id="xdec"></div></div>
+<div class="card s12"><div class="ch"><h3>Who to call next</h3><a class="go" href="#calls">Full call list →</a></div><div id="xcalls"></div></div>
 <div class="card s7"><div class="ch"><h3>Other strong merchants</h3><a class="go" href="#strategic">See all →</a></div><div id="xtop"></div></div>
 <div class="card s12"><div class="ch"><h3>Latest briefings</h3><a class="go" href="#briefs">All briefings →</a></div><div id="xbriefs" class="road"></div></div>
 </div>
@@ -548,6 +555,13 @@ body.exec{font-size:16px}
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="impgo" disabled>Add to the Hub</button><button class="btn sec" id="impexc" disabled>Download exception report</button></div></div>
 </div>
 </section>
+<section class="view" id="v-calls">
+<div class="head"><div><span class="demo">Demonstration data plus your real applications</span><h1>Call list</h1><p>The merchants most worth a call right now, ranked using Max's rules: only eligible countries, his volume floor, and his Tier A profile first. Open a call kit for questions tailored to that merchant. Answers update the score as Gloria types.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" id="wkcopy">Copy weekly summary for Max</button></div></div>
+<div class="prof"><div class="card"><div class="ch"><h3>Ranked for this week</h3><span class="mut" style="font-size:12px" id="calln"></span></div><div id="calllist"></div></div>
+<div id="callkit"></div></div>
+<div class="card" id="wkbox" hidden style="margin-top:14px"><div class="ch"><h3>Weekly summary for Max</h3><button class="btn sm" id="wkmail">Open in email</button></div><pre class="csv" id="wktext" style="max-height:none;white-space:pre-wrap"></pre></div>
+</section>
 <section class="view" id="v-briefs">
 <div class="head"><div><span class="demo">Demonstration data</span><h1>Merchant briefings</h1><p>Short, evidence-labelled briefings for Max to read before an introduction. Generating one uses a single Claude run, then it's cached.</p></div></div>
 <div class="bento"><div class="card s7"><div class="ch"><h3>Generated briefings</h3></div><div id="brlist" style="display:flex;flex-direction:column;gap:8px"></div></div>
@@ -567,9 +581,9 @@ intel:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',strategic:'<
 lab:'<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
 outreach:'<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',pipeline:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',signals:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
 reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'};
-const NAV=[["home","Home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["setup","Questionnaires","setup"],["gear","Settings","settings"]];
+const NAV=[["home","Home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["calls","Call list","calls"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["setup","Questionnaires","setup"],["gear","Settings","settings"]];
 Object.assign(ICON,{discovery:'<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',dsearch:'<circle cx="10" cy="10" r="6"/><path d="m20 20-5.5-5.5M7.5 10h5M10 7.5v5"/>',sources:'<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>',webres:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/>',dsignals:'<path d="M4 18a8 8 0 0 1 16 0"/><path d="M8 18a4 4 0 0 1 8 0"/><circle cx="12" cy="18" r="1"/>',airesearch:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 12h4"/>',qualify:'<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20v-9"/>',usage:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',dmf:'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.3 0 2.5.3 3.5 1"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="m19.5 18.5 2 2"/>',sfh:'<path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'});
-Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings,ask:ICON.intel,applications:ICON.outreach,setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'});
+Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings,ask:ICON.intel,applications:ICON.outreach,calls:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'});
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1150,11 +1164,11 @@ const RENDER={overview,intel,strategic,people,outreach,pipeline,signals,discover
 RENDER.overview=()=>{overview();featured("featCrm");};
 
 /* Journey navigation, sub-pages, Today, briefings, command search */
-const GROUP={setup:"setup",import:"find",inbound:"find",exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
+const GROUP={calls:"calls",setup:"setup",import:"find",inbound:"find",exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
 const SUBS={find:[["dsearch","Discovery Engine"],["inbound","Inbound"],["import","Import leads"]],research:[["airesearch","AI agent"],["webres","Website"]],score:[["qualify","Whale scoring"],["lab","CRM scorecard"]],handoff:[["sfh","Salesforce"],["outreach","Outreach approvals"],["pipeline","Pipeline"]],accounts:[["intel","All accounts"],["strategic","Strategic"],["overview","Summary"]],signals:[["dsignals","Signal feed"],["crmsignals","CRM signals"]],people:[["dmf","Role map"],["people","CRM contacts"]],gear:[["settings","Settings"],["sources","Connectors"],["usage","Developer Mode"],["reports","Reports & questions"]]};
 const readyBrief=()=>liveDC().filter(c=>!c.brief&&c.gate==="pass"&&["A","B"].includes(dqual(c).t));
 function navCounts(){return{find:liveDC().filter(c=>c.status==="new").length,research:liveDC().filter(c=>c.status==="saved"||c.status==="ai").length,score:liveDC().filter(c=>dqual(c).t==="Insufficient").length,briefs:readyBrief().length,handoff:M.filter(m=>m.st===3&&!m.approved&&m.tier==="A").length,people:liveDC().filter(c=>["A","B"].includes(dqual(c).t)&&!(DMK[c.id]||[]).some(d=>d.name)).length};}
-const XNAV=[["home","Home","home"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["applications","Applications","inbound"],["setup","Questionnaire","setup"],["ask","Search","search"]];
+const XNAV=[["home","Home","home"],["calls","Call list","calls"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["applications","Applications","inbound"],["setup","Questionnaire","setup"],["ask","Search","search"]];
 const isExec=()=>document.body.classList.contains("exec");
 function renderNav(g){if(isExec()&&g==="find"&&document.querySelector(".view.on")?.id==="v-inbound")g="applications";const n=isExec()?{applications:liveDC().filter(c=>c.lead?.inbound&&c.status==="new").length}:navCounts();$('nav').innerHTML=(isExec()?XNAV:NAV).map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
 function renderSub(g,v){const S=isExec()?null:SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
@@ -1174,9 +1188,9 @@ function dBriefs(){$('brlist').innerHTML=BRIEFS.map(b=>{const c=byId(b.id);retur
 
 const PLAIN={A:["Strong fit",""],B:["Possible fit","b"],C:["Nurture","n"],Insufficient:["Needs research","n"],Disqualified:["Not eligible","n"],DQ:["Not eligible","n"]};
 const xl=t=>`<span class="xl ${PLAIN[t][1]}">${PLAIN[t][0]}</span>`;
-function dExec(){featured("featExec");
+function dExec(){featured("featExec");$('xcalls').innerHTML=callList().filter(x=>!x.c.call?.done).slice(0,3).map(x=>`<a class="xr" href="#calls" data-callpick="${x.c.id}"><span class="xs">${x.c.call?.done?"✓":x.rank}</span><span><b>${esc(x.c.name)}</b><small>${esc(x.why.join(" · "))}</small></span><span class="xbtn">Call kit</span></a>`).join('')||'<p class="mut" style="margin:0">No eligible merchants to call yet.</p>';
  const D=[...M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved&&!m.dnc&&!(m.exMkt||[]).length).map(m=>[`Approve outreach to ${m.n}`,"Verified strong fit. A draft message is waiting.","#m"+m.i,"Review"]),
-  ...liveDC().filter(c=>dqual(c).t==="A"&&c.status!=="promoted"&&c.dup==null&&!c.dnc&&c.id!==FEAT).map(c=>[`Decide whether to pursue ${c.name}`,useCase(c),"#c"+c.id,"Review"])];
+  ...liveDC().filter(c=>dqual(c).t==="A"&&c.status!=="promoted"&&c.dup==null&&!c.dnc&&!c.readyMax&&c.id!==FEAT).map(c=>[`Decide whether to pursue ${c.name}`,useCase(c),"#c"+c.id,"Review"])];
  D.unshift(...liveDC().filter(c=>c.readyMax&&!c.dnc).map(c=>[`Review ${c.name}`,"Gloria validated it and marked it ready for your review.","#c"+c.id,"Review"]));$('xdec').innerHTML=D.slice(0,4).map(([t,d,h,b])=>`<a class="xr" href="${h}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="xbtn">${b}</span></a>`).join('')||'<p class="mut" style="margin:0">Nothing needs your decision right now.</p>';
  const L=[...M.filter(m=>!m.dq).map(m=>({n:m.n,sc:m.score,t:m.tier,r:m.next,h:"#m"+m.i})),...liveDC().filter(c=>c.status!=="promoted"&&c.dup==null&&c.id!==FEAT&&["A","B"].includes(dqual(c).t)).map(c=>({n:c.name,sc:dqual(c).pts,t:dqual(c).t,r:useCase(c),h:"#c"+c.id}))].sort((a,b)=>(b.sc??0)-(a.sc??0)).slice(0,5);
  $('xtop').innerHTML=L.map(x=>`<a class="xr" href="${x.h}"><span class="xs">${x.sc??"—"}</span><span><b>${esc(x.n)}</b><small>${esc(x.r)}</small></span>${xl(x.t)}</a>`).join('');
@@ -1228,6 +1242,7 @@ function countryRules(K){const raw=(QA.max.B5?.v||"");const all=/\ball\s+countri
 function applyConfig(){const a=QA.max,g=id=>a[id]?.v;
  const K={industries:g("B1")||[],other:qList(g("B1o")),minVol:g("B3"),supported:qList(g("B5")),excluded:qList(g("B5x")),crypto:g("B6")||"",dnc:qList(g("A5")),approver:(g("D1")||"").trim(),cap:parseFloat(g("E5"))||0,tierA:(g("B7")||"").trim()};window.KCFG=K;
  const R=countryRules(K);K.allExcept=R.all;K.excludedList=R.exc;const rxFor=p=>p==="United States"?/\b(US|USA|U\.S\.A?\.?|United States)\b/:new RegExp("\\b"+p.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i");M.forEach(m=>{m.exMkt=R.exc.filter(p=>rxFor(p).test(m.geo||""));});const sup=R.sup.map(cn),exc=R.exc.map(cn);
+ DC.forEach(c=>applyCall(c,K));
  DC.forEach(c=>{if(c.gate0===undefined)c.gate0=c.gate;const C=cn(c.ctry);c.gate=c.gate0==="fail"?"fail":exc.includes(C)?"fail":sup.length?(sup.includes(C)?"pass":"pending"):c.gate0;
   c.dnc=K.dnc.some(x=>norm(x)===norm(c.name)||(c.domain&&cleanDom(x)===c.domain));});
  M.forEach(m=>{m.dnc=K.dnc.some(x=>norm(x)===norm(m.n));});
@@ -1432,6 +1447,67 @@ $('inb-list').addEventListener('click',async e=>{const m=e.target.closest('[data
  if(cp){const{c,sub,body}=tplFor(+cp.dataset.cpy);try{await navigator.clipboard.writeText(`To: ${c.lead.inbound.email}\nSubject: ${sub}\n\n${body}`);toast("Reply copied.");}catch(err){toast("Copy isn't available here.");}}});
 $('inb-copy').onclick=async()=>{const u=location.origin+location.pathname.replace(/[^/]*$/,"")+"apply/";try{await navigator.clipboard.writeText(u);toast("Apply page link copied.");}catch(e){toast(u);}};
 RENDER.inbound=dInbound;{const _s=RENDER.settings;RENDER.settings=()=>{_s&&_s();dEmail();};}
+
+/* Call list, discovery call kit, fit check, weekly summary */
+const CALLF={K1:"money",K2:"line",K3:"line",K4:"sel",K5:"line",K6:"sel",K7:"t",K8:"t",K9:"sel",D1:"sel",D2:"t"};
+function applyCall(c,K){const a=QA.gloria[c.id];if(!a)return;const g=k=>a[k]?.v;c.call={done:!!g("D1"),ans:a};
+ if(g("K2"))c.ctry=g("K2");
+ const v=g("K1");if(v&&parseFloat(String(v.a).replace(/[^0-9.]/g,""))){const n=parseFloat(String(v.a).replace(/[^0-9.]/g,"")),fl=parseFloat(K.minVol?.a)||0,r=fl?n/fl:0;c.e.tx=[fl?(r>=5?5:r>=2?4:r>=1?3:1):3,"H"];c.confVol=`${n.toLocaleString()} ${v.c||"USD"}/month (merchant-confirmed on the call)`;}
+ const cr=g("K4");if(cr){const m={"Already accepts crypto":[5,"H"],"Interested":[3,"M"],"Not right now":[1,"M"]};if(m[cr])c.e.crypto=m[cr];if(cr==="Already accepts crypto")c.cry="Documented";}
+ if(g("K3")&&(c.e.infra[0]==null||c.e.infra[1]==="L"))c.e.infra=[3,"M"];
+ if(g("K5")||g("K6")){c.e.dm=[4,"H"];c.e.contact=[4,"H"];const L=(DMK[c.id]=DMK[c.id]||[]).filter(d=>d.method!=="Discovery call");L.push({role:g("K6")||"Other",name:g("K5")||N,title:g("K6")||"",url:N,src:"Discovery call (Gloria)",srcUrl:N,verified:TD,conf:"H",method:"Discovery call"});DMK[c.id]=L;}
+ if(g("K7"))c.why="Merchant says: "+g("K7");}
+function callList(){const K=window.KCFG||{},fl=parseFloat(K.minVol?.a)||0;
+ return liveDC().filter(c=>!c.dnc&&c.gate!=="fail"&&c.status!=="promoted"&&c.dup==null&&dqual(c).t!=="Disqualified").map(c=>{const q=dqual(c),why=[];let p=q.pts||0;
+  if(tierAProfile(c)){p+=20;why.push("Max's Tier A profile");}if(isPri(c)){p+=8;why.push("Priority industry");}
+  if(c.lead?.inbound){p+=12;why.push("Applied on the website");}
+  const s=sigsOf(c.id).find(x=>within(x[0],30));if(s){p+=6;why.push(SIGSHORT[s[2]]+" signal");}
+  const sv=c.lead?.inbound?.volume||"";if(/under \$100k/i.test(sv)&&fl){p-=30;why.push("Says volume is under the floor");}else if(sv&&!/prefer/i.test(sv))why.push("Says "+sv+"/month");
+  if(c.gate==="pending"){p-=5;why.push("Country to confirm");}
+  if(c.call?.done){p-=40;why.unshift("Called: "+c.call.ans.D1.v);}
+  if(!why.length)why.push(`${TL[q.t]} · ${q.cov}% evidenced`);return{c,p,why};}).sort((a,b)=>b.p-a.p).map((x,i)=>({...x,rank:i+1}));}
+let callSel=N;
+function dCalls(){const L=callList();if(callSel==null||!L.some(x=>x.c.id===callSel))callSel=L[0]?.c.id??N;$('calln').textContent=`${L.length} eligible`;
+ $('calllist').innerHTML=L.slice(0,12).map(x=>`<div class="crow" data-callpick="${x.c.id}" tabindex="0" ${x.c.id===callSel?'aria-current="true"':""}><span class="rk">${x.c.call?.done?"✓":x.rank}</span><span><b>${esc(x.c.name)}</b><small>${esc(x.why.join(" · "))}</small></span>${dTier(dqual(x.c).t)}</div>`).join('')||'<p class="mut" style="margin:0">No eligible merchants yet. Import leads or share the apply page.</p>';
+ kitRender();}
+function kitRender(){const c=byId(callSel);if(!c){$('callkit').innerHTML="";return;}const K=window.KCFG||{},a=QA.gloria[c.id]||{},g=k=>a[k]?.v,q=dqual(c),miss=missingOf(c);
+ const sv=c.lead?.inbound?.volume,fl=K.minVol?.a?`${Number(K.minVol.a).toLocaleString()} ${K.minVol.c||"USD"}`:"";
+ const B4=(QA.max.B4?.v||"");const askBuySell=/buy|sell/i.test(B4);
+ const fit=[["Country",c.gate==="pass"?["ok","Eligible",c.ctry]:c.gate==="fail"?["no","Not eligible",c.ctry]:["un","Confirm",`${c.ctry}: confirm where they're registered`]],
+  ["Volume",c.confVol?(c.e.tx[0]>=3?["ok","Above floor",c.confVol]:["no","Below floor",c.confVol]):sv?["un","Self-reported",`${sv}. Floor is ${fl||"not set"}`]:["un","Unknown",`Ask on the call. Floor: ${fl||"not set"}`]],
+  ["Crypto",K.crypto==="Required"?(c.cry==="Documented"?["ok","Accepts crypto",""]:["un","Required by Kaskade","Ask if they'd settle in crypto"]):["ok","Fits either way",`Kaskade: crypto is ${String(K.crypto||"not yet set").toLowerCase()}`]],
+  ["Payment types",QA.max.C2?.v?["un","Compare",`Kaskade supports: ${QA.max.C2.v}`]:["un","Kaskade to confirm",`Max: "${B4||"not answered"}". Supported methods (C2) still open`]],
+  ["Industry",tierAProfile(c)?["ok","Tier A profile",c.ind]:isPri(c)?["ok","Priority industry",c.ind]:["un","Not a priority",c.ind]]];
+ const qs=[["K1","Roughly how much do you process each month, and in which currencies?","money"],["K2","Where is the business registered?","line"],["K3","How do your customers pay today (cards, bank transfer, crypto, local methods)?","line"],
+  ["K4","Would you accept crypto or stablecoin payments?","sel",["Already accepts crypto","Interested","Not right now","Not sure"]],
+  ...(askBuySell?[["K9","Do your customers buy or sell crypto through you? (Max: fiat is for buying or selling crypto)","sel",["Yes","Some of them","No","Not sure"]]]:[]),
+  ["K5","Who decides on payment providers? (name)","line"],["K6","Their role","sel",ROLES],["K7","What's the biggest payment problem you'd like solved?","t"],["K8","Timeline: when would you consider switching or adding a provider?","t"],
+  ["D1","Call outcome","sel",["Ready for Max's review","Needs more research","Disqualified"]],["D2","Notes and evidence from the call","t"]];
+ const inp=(id,ty,o)=>{const v=g(id);if(ty==="money")return `<div class="qrow"><input data-ck="${id}" data-part="a" inputmode="decimal" value="${esc(v?.a||"")}" placeholder="e.g. 250000"><select data-ck="${id}" data-part="c" class="sel">${["USD","EUR","GBP","PHP","Other"].map(x=>`<option ${(v?.c||"USD")===x?"selected":""}>${x}</option>`).join('')}</select></div>`;
+  if(ty==="sel")return `<select data-ck="${id}" class="sel"><option value="">Not answered</option>${o.map(x=>`<option ${v===x?"selected":""}>${esc(x)}</option>`).join('')}</select>`;
+  if(ty==="t")return `<textarea data-ck="${id}" rows="2">${esc(v||"")}</textarea>`;return `<input data-ck="${id}" value="${esc(v||"")}" autocomplete="off">`;};
+ $('callkit').innerHTML=`<div class="card"><div class="ch"><h3>Call kit · <a href="#c${c.id}" style="color:var(--tq)">${esc(c.name)}</a></h3><span class="tn">${q.pts??"—"} pts · ${dTier(q.t)}</span></div>
+ ${c.lead?.inbound?`<p style="margin:0;font-size:14px"><b>${esc(c.lead.contact||"")}</b>${c.lead.role?", "+esc(c.lead.role):""} · ${esc(c.lead.inbound.email)}</p>`:""}
+ <div class="sub">Opening angle</div>${line(hypo(c),"H","Test it in the first minute")}
+ <div class="sub">Fit check: merchant vs Kaskade</div>${fit.map(([k,[st,l,d]])=>`<div class="ck"><span class="k">${k}</span><span>${esc(d)}</span><span class="${st}">${st==="ok"?"✓":st==="no"?"✕":"?"} ${esc(l)}</span></div>`).join('')}
+ <div class="sub">Questions (answers update the score and sync to the team)</div>
+ ${qs.map(([id,t,ty,o])=>`<div class="qq" style="padding:8px 0"><span class="qt" style="font-size:14px">${esc(t)}</span>${inp(id,ty,o)}</div>`).join('')}
+ ${miss.filter(m=>!/Transaction|Decision|Crypto|Contact|Payment infra/.test(m[0])).slice(0,3).map(m=>line(`Also find out: ${m[0]}`,"U",m[1])).join('')}
+ <p class="msg" id="ckmsg"></p></div>`;}
+let ckT=null;
+function ckSave(id,val){const a=QA.gloria[callSel]=QA.gloria[callSel]||{};a[id]=Object.assign(a[id]||{},{v:val});syQueue(`q:gloria:${callSel}:${id}`,a[id]);qsave();
+ clearTimeout(ckT);ckT=setTimeout(()=>{applyConfig();const c=byId(callSel);if(id==="D1"&&val)hlog(c.id,`Discovery call outcome: ${val}`);dCalls();$('ckmsg').textContent=SY.on?"Saved and synced":"Saved on this device";renderNav("calls");},500);}
+$('callkit').addEventListener('input',e=>{const el=e.target;if(!el.dataset.ck||el.tagName==="SELECT")return;if(el.dataset.part){const cur={...(QA.gloria[callSel]?.[el.dataset.ck]?.v||{})};cur[el.dataset.part]=el.value;ckSave(el.dataset.ck,cur);}else ckSave(el.dataset.ck,el.value);});
+$('callkit').addEventListener('change',e=>{const el=e.target;if(el.tagName!=="SELECT"||!el.dataset.ck)return;if(el.dataset.part){const cur={...(QA.gloria[callSel]?.[el.dataset.ck]?.v||{})};cur[el.dataset.part]=el.value;ckSave(el.dataset.ck,cur);}else ckSave(el.dataset.ck,el.value);});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-callpick]');if(!r)return;callSel=+r.dataset.callpick;if(location.hash!=="#calls"){e.preventDefault();location.hash="calls";}else dCalls();});
+document.addEventListener('keydown',e=>{if(e.key==="Enter"&&e.target.closest?.('.crow')){callSel=+e.target.dataset.callpick;dCalls();}});
+function weekly(){const L=callList(),D=[...M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved&&!m.dnc&&!(m.exMkt||[]).length).map(m=>`Approve outreach: ${m.n}`),...liveDC().filter(c=>c.readyMax).map(c=>`Review after Gloria's call: ${c.name}`)];
+ const week=c=>within(c.found,7),apps=liveDC().filter(c=>c.lead?.inbound&&week(c)),calls=liveDC().filter(c=>c.call?.done);
+ const open=qAll("max").filter(([id])=>{const a=QA.max[id];return !a||!a.v||a.tc;}).length;
+ return `KASKADE HUB · WEEKLY SUMMARY · ${TD}\n\nNEEDS YOUR DECISION (${D.length})\n${D.map(x=>"• "+x).join("\n")||"• Nothing this week"}\n\nWHO TO CALL NEXT\n${L.filter(x=>!x.c.call?.done).slice(0,5).map((x,i)=>`${i+1}. ${x.c.name}: ${x.why.join(", ")}`).join("\n")||"• No eligible merchants yet"}\n\nTHIS WEEK\n• New website applications: ${apps.length}\n• New companies found: ${liveDC().filter(week).length}\n• Discovery calls logged: ${calls.length}${calls.length?" ("+calls.map(c=>`${c.name}: ${c.call.ans.D1.v}`).join("; ")+")":""}\n• Briefings ready: ${BRIEFS.length}\n\nSTILL NEEDED FROM YOU\n• ${open} questionnaire items open or marked to confirm\n\nOpen the Hub: https://kaskade-hub.github.io/`;}
+$('wkcopy').onclick=async()=>{const t=weekly();$('wkbox').hidden=false;$('wktext').textContent=t;try{await navigator.clipboard.writeText(t);toast("Weekly summary copied.");}catch(e){toast("Summary shown below. Copy isn't available here.");}};
+$('wkmail').onclick=()=>{const a=document.createElement('a');a.href=`mailto:?subject=${encodeURIComponent("Kaskade Hub weekly summary · "+TD)}&body=${encodeURIComponent(weekly())}`;a.click();};
+RENDER.calls=dCalls;
 RENDER.setup=dSetup;RENDER.import=dImport;
 applyConfig();applyConfig.live=true;
 {const _x=RENDER.exec,_d=RENDER.discovery;RENDER.exec=()=>{_x();setupBanner();};RENDER.discovery=()=>{_d();setupBanner();};}

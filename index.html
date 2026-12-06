@@ -405,7 +405,7 @@ body.exec{font-size:16px}
 <div id="lvres" style="margin-top:10px"></div></div>
 <div class="card" id="lvfound" style="margin-bottom:14px"><div class="ch"><h3>Leads found by live search</h3><span class="mut" style="font-size:12px" id="lvfc"></span></div>
 <p class="mut" style="margin:0 0 10px;font-size:13px">Your research inbox. Work each lead once: check its website, send it to Gloria, or mark it not a fit. Handled leads drop out of this list and out of future searches.</p>
-<div class="gtabs" id="lvchips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div><div class="sa" id="lvlist"></div></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn sm" id="swgo">Run full sweep now</button><span class="mut" id="swst" style="font-size:13px">Runs automatically once a day when anyone on the team opens the Hub.</span></div><div class="gtabs" id="lvchips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div><div class="sa" id="lvlist"></div></div>
 <div class="card"><form class="fgrid" id="dform">
 <label>Company name<input id="f-name" placeholder="e.g. Halcyon"></label>
 <label>Industry<select id="f-ind"></select></label>
@@ -596,7 +596,7 @@ body.exec{font-size:16px}
 <li><b>7. Search anything</b>Press <b style="display:inline">/</b> or the magnifier to find a merchant or page fast.</li></ol></div>
 <div data-gp="team" hidden><ol>
 <li><b>1. Connect Team sync (once)</b>Questionnaire → Team sync. Paste the URL and team code, add your name. Everything then syncs every 15 seconds. <a href="#setup">Open</a></li>
-<li><b>2. Find new merchants</b>Discovery Engine → "Find new merchants · live, free sources". Pick iGaming or Forex, a source, then Run search. New companies drop into <i>Leads found by live search</i> automatically; US and OFAC countries are left out. Work each one: Check website, Send to Gloria, or Not a fit. <a href="#dsearch">Open Discovery</a></li>
+<li><b>2. Find new merchants</b>Discovery Engine → "Find new merchants · live, free sources". Pick iGaming or Forex, a source, then Run search. New companies drop into <i>Leads found by live search</i> automatically, and a full sweep runs once a day by itself. US, OFAC and competitor companies are left out. Start with <i>Strong matches</i> (score 70+): send the <i>Pre-call link</i> so the merchant fills in the questionnaire, then <i>Send to Gloria</i>. Mark the rest <i>Not a fit</i>. <a href="#dsearch">Open Discovery</a></li>
 <li><b>3. Bring in your own lists</b>Import a CSV, Excel or JSON file of leads; duplicates are skipped. <a href="#import">Open Import</a></li>
 <li><b>4. Check inbound applications</b>New website applications land here within 15 seconds. <a href="#inbound">Open Inbound</a></li>
 <li><b>5. Research a merchant</b>On a merchant card: <i>Check website</i> (payments, crypto, licences), then <i>Intelligence profile</i> for evidence and score.</li>
@@ -1023,7 +1023,7 @@ let LV=[];
 const lvExc=()=>(window.KCFG?.excludedList||[]).map(cn);
 const lvHave=n=>DC.some(c=>c.name.toLowerCase()===String(n).toLowerCase())||crmMatch({name:n})>=0||LEADS.some(r=>String(r.name).toLowerCase()===String(n).toLowerCase());
 const lvOut=r=>r.country&&lvExc().includes(cn(r.country));
-let LVF="new";
+let LVF="strong";
 async function lvRun(){if(!SY.url||!SY.code){$('lvst').textContent="Connect Team sync first (Questionnaire → Team sync). Live search runs through it.";return;}
  const src=$('lvsrc').value,pre=$('lvpre').value,q=$('lvq').value.trim();if(!pre&&!q){$('lvst').textContent="Pick an industry or type a keyword.";return;}
  $('lvgo').disabled=true;$('lvst').textContent="Searching… (up to 20 seconds)";$('lvres').innerHTML="";
@@ -1031,10 +1031,35 @@ async function lvRun(){if(!SY.url||!SY.code){$('lvst').textContent="Connect Team
   $('lvst').textContent=`${LV.length} result${LV.length===1?"":"s"}${j.cached?" (from today's cache, no new request)":""}`;if(j.used)$('lvuse').textContent=`${j.used} / ${j.cap} searches today`;lvAfter(src,j);}
  catch(e){$('lvst').textContent=/unknown action/.test(e.message)?"The backend needs its new version deployed first.":e.message;}
  finally{$('lvgo').disabled=false;}}
-function lvAfter(src,j){const tot=LV.length,out=LV.filter(lvOut).length;LV=LV.filter(r=>!lvOut(r)&&(src==="gdelt"||!lvHave(r.name)));let added=0;
+function lvAfter(src,j){const tot=LV.length,out=LV.filter(lvOut).length;const comp=LV.filter(r=>!lvOut(r)&&isComp(r)).length;LV=LV.filter(r=>!lvOut(r)&&!isComp(r)&&(src==="gdelt"||!lvHave(r.name)));let added=0;
  if(src!=="gdelt"&&$('lvauto').checked){LV.forEach((r,i)=>{lvAdd(i,null,true);added++;});LV=[];if(added){rebuildFilters();applyConfig();dSearch();}}
- $('lvst').textContent=`${tot} found${j.cached?" (cached)":""} · ${out} outside Max's countries hidden · ${tot-out-LV.length-added} already in the Hub${added?` · ${added} new added to your inbox below`:""}`;
+ $('lvst').textContent=`${tot} found${j.cached?" (cached)":""} · ${out} outside Max's countries hidden${comp?` · ${comp} competitors hidden`:""} · ${tot-out-comp-LV.length-added} already in the Hub${added?` · ${added} new added to your inbox below`:""}`;
  lvDraw(src);lvList();}
+
+/* ---------- Merchant match + daily sweep (free, runs from any teammate's open Hub) ---------- */
+const COMP_RX=/\b(payment (service )?provider|payment gateway|payment processor|psp|acquir|merchant services|crypto payment|coinspaid|cryptoprocessing|payhound|passimpay|cryptix|cryptogate|nowpayments|bitpay|coingate|triple-?a|paymentwall|paysafe|skrill|neteller|nuvei|checkout\.com|stripe|adyen|worldpay)\b/i;
+const compRule=()=>/competitor/i.test(QA.max?.A5?.v||"");
+const isComp=r=>compRule()&&COMP_RX.test([r.name,r.industry||r.ind,r.domain,r.note].join(" "));
+const MT_A=/gambl|casino|betting|sportsbook|igaming|lotter|poker|forex|\bfx\b|broker|cfd|contract for difference|foreign exchange|trading/i,MT_G=/video game|esport|game|gaming/i,MT_P=/e-?commerce|travel|digital|subscription|wholesale|hospitality|event|marketplace|software/i;
+function matchOf(c){const R=[];let s=0;const ind=[c.ind,c.model,c.lead?.industry].join(" ");
+ if(MT_A.test(ind)){s+=40;R.push("Tier A industry (iGaming/Forex)");}else if(MT_G.test(ind)){s+=25;R.push("Gaming");}else if(MT_P.test(ind)){s+=15;R.push("Priority industry");}else s+=5;
+ if(c.ctry&&c.ctry!=="Unknown"){s+=15;R.push("Eligible country");}else s+=5;
+ if(c.domain){s+=5;}
+ const w=(c.notes||[]).find(n=>/Website check 20/.test(n))||"";
+ if(w){if(/licences (?!none)/.test(w)){s+=15;R.push("Licensed");}if(/crypto (?!not)/.test(w)){s+=10;R.push("Mentions crypto");}if(/payments (?!none)/.test(w)){s+=5;R.push("Takes cards/e-wallets");}if(/payment problems/i.test(w)){s+=10;R.push("Payment problems");}if(/Multi-currency/.test(w)){s+=5;R.push("Multi-currency");}if(/Hiring/.test(w)){s+=3;R.push("Growing");}}
+ else R.push("Website not checked yet");
+ s=Math.min(100,s);return{s,t:s>=70?"Strong":s>=50?"Good":"Weak",R};}
+let SWEEP=+(localStorage.getItem('kx-sweep')||0),SWEEPING=false;
+async function sweep(manual){if(SWEEPING||!SY.url||!SY.code)return;SWEEPING=true;const st=t=>{const e=$('swst');if(e)e.textContent=t;};let added=0,checked=0;
+ try{SWEEP=Date.now();try{localStorage.setItem('kx-sweep',SWEEP);}catch(e){}syQueue('cfg:sweep',{t:SWEEP,by:SY.who});
+  const plan=[["wikidata","igaming"],["wikidata","forex"],["wikidata","gaming"],["ch","igaming"],["ch","forex"],["ch","gaming"]];
+  for(const [src,pre] of plan){st(`Searching ${src==="ch"?"Companies House":"Wikidata"} · ${pre}…`);
+   try{const j=await syCall({action:"research",source:src,preset:pre,q:"",user:SY.who});(j.results||[]).forEach(r=>{if(lvOut(r)||isComp(r)||lvHave(r.name))return;LV=[r];$('lvsrc').value=src;$('lvpre').value=pre;lvAdd(0,null,true);added++;});}catch(e){}}
+  LV=[];const todo=DC.filter(c=>c.lead&&c.lead.file==="Live search"&&!c.dismissed&&c.domain&&!(c.notes||[]).some(n=>/Website check 20/.test(n))).sort((a,b)=>matchOf(b).s-matchOf(a).s).slice(0,manual?25:12);
+  for(const c of todo){st(`Checking websites… ${checked+1}/${todo.length}`);try{await siteCheck(c,{disabled:0,textContent:""},true);checked++;}catch(e){}}
+  rebuildFilters();applyConfig();st(`Last sweep ${new Date(SWEEP).toLocaleString()} · ${added} new companies · ${checked} websites checked`);if(manual)toast(`Sweep done: ${added} new companies, ${checked} websites checked.`);}
+ finally{SWEEPING=false;lvList();}}
+function sweepDue(){if(SY.url&&SY.code&&Date.now()-SWEEP>20*3600e3)setTimeout(()=>sweep(false),8000);}
 function lvDraw(src){const exc=lvExc();if(!LV.length){$('lvres').innerHTML=src==="gdelt"?'<p class="mut">No new articles.</p>':"";return;}
  if(!LV.length){$('lvres').innerHTML='<p class="mut">Nothing found. Try another industry, source or keyword.</p>';return;}
  $('lvres').innerHTML=`<div class="sa">${LV.map((r,i)=>{if(src==="gdelt")return `<div class="rc"><h3 style="font-size:15px"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.title)}</a></h3><span class="meta">${[r.domain,r.country,r.date&&r.date.slice(0,4)+"-"+r.date.slice(4,6)+"-"+r.date.slice(6,8)].filter(Boolean).map(esc).join(" · ")}</span><div class="acts2"><input id="lvn${i}" placeholder="Company named in this article" style="flex:1;min-width:180px"><button class="btn sm sec" data-lv="${i}">Add as lead</button></div></div>`;
@@ -1049,25 +1074,29 @@ function lvAdd(i,btn,quiet){const r=LV[i],src=$('lvsrc').value;let name=r.name;i
  LEADS.push(rec);leadsSave();syQueue(`lead:${id}`,rec);const c=leadToDC(rec,id);DC.push(c);hlog(id,`Added from live search (${r.src})`);
  if(quiet)return;rebuildFilters();applyConfig();if(btn)btn.outerHTML='<span class="mut" style="font-size:13px">Added to your inbox</span>';toast(name+" added to your research inbox.");dSearch();lvList();}
 function lvState(c){if(c.dismissed)return"done";if(c.status==="promoted"||c.gloria||c.val||c.status==="merged")return"done";return(c.notes||[]).some(n=>/Website check 20/.test(n))?"checked":"new";}
-function lvList(){const L=DC.filter(c=>c.lead&&c.lead.file==="Live search"),cnt={new:0,checked:0,done:0};L.forEach(c=>cnt[lvState(c)]++);
- $('lvfc').textContent=`${L.length} total`;$('lvchips').innerHTML=[["new","To research"],["checked","Website checked"],["done","Handled"]].map(([k,l])=>`<button data-lvf="${k}" aria-pressed="${LVF===k}" class="btn sm ${LVF===k?"":"sec"}">${l} (${cnt[k]})</button>`).join('');
- const V=L.filter(c=>lvState(c)===LVF).slice(0,60);
- $('lvlist').innerHTML=V.map(c=>`<div class="rc"><h3 style="font-size:15px"><a href="#c${c.id}" style="color:inherit">${esc(c.name)}</a></h3><span class="meta">${[c.ind,c.ctry,c.domain].filter(x=>x&&x!=="Unknown").map(esc).join(" · ")}</span><span class="meta">${esc(c.src)} · added ${esc(c.lead.added||"")}</span>${(c.notes||[]).filter(n=>/Website check 20/.test(n)).slice(0,1).map(n=>`<span class="meta">${esc(n)}</span>`).join("")}${c.dismissed?'<span class="meta">Marked not a fit</span>':c.gloria?'<span class="meta">Sent to Gloria</span>':""}
- <div class="acts2">${LVF==="done"?(c.dismissed?`<button class="btn sm sec" data-lvx="undo" data-id="${c.id}">Restore</button>`:""):`${c.domain&&LVF==="new"?`<button class="btn sm" data-lvx="site" data-id="${c.id}">Check website</button>`:""}<button class="btn sm ${LVF==="checked"?"":"sec"}" data-lvx="gloria" data-id="${c.id}">Send to Gloria</button><button class="btn sm sec" data-lvx="no" data-id="${c.id}">Not a fit</button>`}</div></div>`).join('')||`<p class="mut">${LVF==="new"?"Nothing waiting. Run a search above.":"Nothing here yet."}</p>`;}
+function lvList(){const L=DC.filter(c=>c.lead&&c.lead.file==="Live search"&&!(compRule()&&isComp({name:c.name,industry:c.ind,domain:c.domain}))),cnt={strong:0,new:0,checked:0,done:0};L.forEach(c=>{const st=lvState(c);cnt[st]++;if(st!=="done"&&matchOf(c).s>=70)cnt.strong++;});
+ const mo=new Date().toISOString().slice(0,7),thisMo=L.filter(c=>(c.lead.added||"").startsWith(mo));
+ $('lvfc').textContent=`This month: ${thisMo.length} found · ${thisMo.filter(c=>lvState(c)!=="done"&&matchOf(c).s>=70).length} strong · ${thisMo.filter(c=>c.gloria).length} sent to Gloria`;
+ $('lvchips').innerHTML=[["strong","Strong matches"],["new","To research"],["checked","Website checked"],["done","Handled"]].map(([k,l])=>`<button data-lvf="${k}" aria-pressed="${LVF===k}" class="btn sm ${LVF===k?"":"sec"}">${l} (${cnt[k]})</button>`).join('');
+ const V=L.filter(c=>LVF==='strong'?lvState(c)!=='done'&&matchOf(c).s>=70:lvState(c)===LVF).sort((a,b)=>matchOf(b).s-matchOf(a).s).slice(0,80);
+ $('lvlist').innerHTML=V.map(c=>{const mt=matchOf(c);return `<div class="rc"><div class="ch"><h3 style="font-size:15px"><a href="#c${c.id}" style="color:inherit">${esc(c.name)}</a></h3><span class="tier ${mt.t==="Strong"?"tA":mt.t==="Good"?"tB":"tC"}" style="height:auto;padding:1px 8px" title="${esc(mt.R.join(" · "))}">${mt.s} · ${mt.t}</span></div><span class="meta" style="font-size:12px">${esc(mt.R.join(" · "))}</span><span class="meta">${[c.ind,c.ctry,c.domain].filter(x=>x&&x!=="Unknown").map(esc).join(" · ")}</span><span class="meta">${esc(c.src)} · added ${esc(c.lead.added||"")}</span>${(c.notes||[]).filter(n=>/Website check 20/.test(n)).slice(0,1).map(n=>`<span class="meta">${esc(n)}</span>`).join("")}${c.dismissed?'<span class="meta">Marked not a fit</span>':c.gloria?'<span class="meta">Sent to Gloria</span>':""}
+ <div class="acts2">${LVF==="done"?(c.dismissed?`<button class="btn sm sec" data-lvx="undo" data-id="${c.id}">Restore</button>`:""):`${c.domain&&LVF==="new"?`<button class="btn sm" data-lvx="site" data-id="${c.id}">Check website</button>`:""}<button class="btn sm ${LVF==="checked"?"":"sec"}" data-lvx="gloria" data-id="${c.id}">Send to Gloria</button><button class="btn sm sec" data-lvx="pre" data-id="${c.id}" title="Copy a link to the pre-call questionnaire, filled in with this company">Pre-call link</button><button class="btn sm sec" data-lvx="no" data-id="${c.id}">Not a fit</button>`}</div></div>`}).join('')||`<p class="mut">${LVF==="new"?"Nothing waiting. Run a search above.":"Nothing here yet."}</p>`;}
 function lvMark(c,f){const L=LEADS.find(x=>x.id===c.id);if(!L)return;Object.assign(L,f);leadsSave();syQueue(`lead:${L.id}`,L);}
-async function siteCheck(c,b){if(!SY.url||!SY.code){toast("Connect Team sync first.");return;}b.disabled=true;b.textContent="Checking…";
+async function siteCheck(c,b,quiet){if(!SY.url||!SY.code){toast("Connect Team sync first.");return;}b.disabled=true;b.textContent="Checking…";
  try{const j=await syCall({action:"research",source:"site",q:c.domain,user:SY.who}),r=(j.results||[])[0]||{};
   const line=r.blocked?r.note:`Website check ${TD}: payments ${r.payments?.join(", ")||"none named"}; crypto ${r.crypto?.join(", ")||"not mentioned"}; licences ${r.licences?.join(", ")||"none named"}${r.signals?.length?"; "+r.signals.join(", "):""}.`;
   c.notes=[line,...(c.notes||[])];c.kw=[...new Set([...(c.kw||[]),...(r.payments||[]),...(r.crypto||[]),...(r.licences||[])])];
   const L=LEADS.find(x=>x.id===c.id);if(L){L.notes=[line,L.notes].filter(Boolean).join(" | ");leadsSave();syQueue(`lead:${L.id}`,L);}
-  hlog(c.id,"Website checked");toast(r.blocked?"Not checked: "+r.note:"Website checked. Findings added to notes and keywords.");}
- catch(e){toast(e.message);}dSearch();}
+  hlog(c.id,"Website checked");if(!quiet)toast(r.blocked?"Not checked: "+r.note:"Website checked. Findings added to notes and keywords.");}
+ catch(e){if(!quiet)toast(e.message);}if(!quiet)dSearch();}
 $('lvgo').onclick=lvRun;$('lvq').addEventListener('keydown',e=>{if(e.key==="Enter"){e.preventDefault();lvRun();}});
 $('lvres').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b)lvAdd(+b.dataset.lv,b);});
+$('swgo').onclick=()=>sweep(true);setTimeout(sweepDue,20000);
 $('lvfound').addEventListener('click',async e=>{const f=e.target.closest('[data-lvf]');if(f){LVF=f.dataset.lvf;lvList();return;}const b=e.target.closest('[data-lvx]');if(!b)return;const c=byId(+b.dataset.id),a=b.dataset.lvx;
  if(a==="site"){await siteCheck(c,b);}
  if(a==="gloria"){c.gloria=true;lvMark(c,{gloria:true});hlog(c.id,"Assigned to Gloria for verification");toast(c.name+" sent to Gloria.");}
  if(a==="no"){c.dismissed=true;lvMark(c,{dismissed:true});hlog(c.id,"Marked not a fit");toast(c.name+" marked not a fit. It won't come back in searches.");}
+ if(a==="pre"){const u=`${location.origin}/apply/?company=${encodeURIComponent(c.name)}${c.domain?"&website="+encodeURIComponent(c.domain):""}&ref=${encodeURIComponent(SY.who||"Kaskade")}`;try{await navigator.clipboard.writeText(u);toast("Pre-call questionnaire link copied. Send it before the call.");}catch(e){prompt("Copy this link",u);}hlog(c.id,"Pre-call questionnaire link copied");return;}
  if(a==="undo"){c.dismissed=false;lvMark(c,{dismissed:false});toast(c.name+" restored.");}
  lvList();dSearch();});
 lvList();
@@ -1487,7 +1516,8 @@ function syMerge(items){let changed=false;const by=new Set();
  items.forEach(({k,v,by:u})=>{const p=String(k).split(":");
   if(p[0]==="q"){const[,form,scope,qid]=p;if(!QA[form]||!qid)return;if(syQ.has(k))return;const tgt=form==="gloria"?(QA.gloria[scope]=QA.gloria[scope]||{}):QA[form];
    if(JSON.stringify(tgt[qid]??null)!==JSON.stringify(v??null)){if(v==null)delete tgt[qid];else tgt[qid]=v;changed=true;if(u&&u!==SY.who)by.add(u);}}
-  else if(p[0]==="cfg"&&p[1]==="email"&&v&&!syQ.has(k)){if(JSON.stringify(CFG_EMAIL)!==JSON.stringify(v)){CFG_EMAIL=Object.assign(emDefaults(),v);emSaveLocal();changed=true;if(u&&u!==SY.who)by.add(u);}}
+  else if(p[0]==="cfg"&&p[1]==="sweep"&&v&&v.t>SWEEP){SWEEP=v.t;try{localStorage.setItem("kx-sweep",SWEEP);}catch(e){}}
+ else if(p[0]==="cfg"&&p[1]==="email"&&v&&!syQ.has(k)){if(JSON.stringify(CFG_EMAIL)!==JSON.stringify(v)){CFG_EMAIL=Object.assign(emDefaults(),v);emSaveLocal();changed=true;if(u&&u!==SY.who)by.add(u);}}
   else if(p[0]==="lead"&&v&&v.id!=null&&LEADS.some(r=>r.id===v.id)){const i=LEADS.findIndex(r=>r.id===v.id);LEADS[i]=v;const c=byId(v.id);if(c){c.dismissed=!!v.dismissed;c.lead=v;}changed=true;}
  else if(p[0]==="lead"&&v&&v.id!=null&&!LEADS.some(r=>r.id===v.id)){LEADS.push(v);if(!byId(v.id)){DC.push(leadToDC(v,v.id));HIST.unshift({d:v.added||TD,a:`Imported from ${v.file} by ${u||"a teammate"}`,id:v.id});}changed=true;if(u&&u!==SY.who)by.add(u);}});
  if(changed){qsave();leadsSave();rebuildFilters();applyConfig();if($('qm').hidden)refreshBehind();else qProg();if(by.size)toast(by.has("Website form")&&by.size===1?"New merchant application received":`Updated by ${[...by].join(", ")}`);}

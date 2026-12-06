@@ -49,7 +49,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-si
 <ol class="steps"><li><b>1</b><span>Share a few details about your business. It takes about two minutes.</span></li><li><b>2</b><span>Our team reviews your fit against how Kaskade works.</span></li><li><b>3</b><span>If it's a fit, we set up a short discovery call with you.</span></li></ol>
 </section>
 <section>
-<form id="f" novalidate>
+<form id="f" novalidate><input type="hidden" name="ref" id="ref">
 <h2>Request your review</h2><p class="note" style="margin-top:0">Fields marked * are required.</p>
 <div class="row"><label>Company name *<input name="company" required autocomplete="organization"></label><label>Website<input name="website" inputmode="url" placeholder="yourcompany.com" autocomplete="url"></label></div>
 <div class="row"><label>Country where you're registered *<input name="country" id="country" required autocomplete="country-name"></label>
@@ -90,5 +90,7 @@ f.addEventListener('submit',async e=>{e.preventDefault();msg.textContent="";
  go.disabled=true;go.textContent="Sending…";
  try{const r=await fetch(URL,{method:"POST",body:JSON.stringify({action:"apply",form})});const j=await r.json();if(!j.ok)throw new Error(j.error||"");f.hidden=true;document.getElementById('done').hidden=false;}
  catch(err){msg.textContent=err.message||"Something went wrong. Please try again in a moment.";go.disabled=false;go.textContent="Request my payment fit review";}});
-}</script>
+}
+try{const P=new URLSearchParams(location.search),set=(n,v)=>{const e=document.querySelector('[name="'+n+'"]');if(e&&v)e.value=v.slice(0,200);};set("company",P.get("company"));set("website",P.get("website"));set("ref",P.get("ref"));}catch(e){}
+</script>
 </body></html>

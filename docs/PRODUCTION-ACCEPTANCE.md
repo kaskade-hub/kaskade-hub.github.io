@@ -2,7 +2,7 @@
 
 - **Production URL:** https://kaskade-hub.github.io/ (Pipeline is the default page)
 - **Frontend commit:** see the latest commit on `main` (this report was written at `8179155` plus this file)
-- **Backend:** Google Apps Script project "Kaskade Hub sync", web app deployment version 13, owned by the administrator's Google account. Scheduled triggers run the saved project code ("Head").
+- **Backend:** Google Apps Script project "Kaskade Hub sync", web app deployment version 14, owned by the administrator's Google account. Scheduled triggers run the saved project code ("Head").
 - **Production data store:** private Google Sheet "Kaskade Hub — Team data", tabs `Store` (records), `Activity` (audit log), `Runs` (job log), `Inbound`.
 - **Test date:** 7 December 2026, about 13:00–13:25 Asia/Taipei.
 
@@ -53,7 +53,7 @@ Status key:
 | Daily discovery trigger exists and is enabled | PASS (exists) | Triggers page: `dailyDiscovery`, time-based, Head |
 | Hourly website research trigger exists and is enabled | PASS (exists) | Triggers page: `hourlyResearch`, time-based, Head |
 | Daily discovery has run unattended | **PENDING VERIFICATION** | First scheduled run is about 6 AM. Earlier rows labelled "Daily schedule" (04:42 Taipei) were runs started from the editor, not the trigger. Runs are now labelled "Editor run" unless a trigger started them |
-| Hourly research has run unattended | See the addendum at the end | |
+| Hourly research has run unattended | **PASS** | Triggers page: last run 7 Dec 2026 13:35:43 (Asia/Taipei). Runs log: trigger "Hourly research", 8 sites tried, 7 researched, 1 unreachable, 13 seconds, no browser open |
 | Correct spreadsheet and deployment | PASS | Script property SHEET_ID points to the production sheet. Triggers run the saved code |
 | Job logging | PASS | `Runs` tab: start time, trigger, source, status, found, added, excluded, duplicates, error, seconds |
 | A failing website doesn't stop the queue | PASS | Each site is marked before it's fetched and saved after. A failure (e.g. Allwyn Greece, HTTP 403) is recorded as UNKNOWN evidence and the batch continues |
@@ -123,3 +123,10 @@ Status key:
 1. Sign in with her new personal code (Questionnaires & sign-in → Team sync).
 2. Work Pipeline → Research qualified (and Potential fit while research catches up): Start Gloria review, then record the call. Volume must be marked merchant-confirmed or source-verified, otherwise it stays UNKNOWN.
 3. Send validated merchants to Max.
+
+## Addendum: verification at 13:52 (Asia/Taipei)
+
+- **Hourly website research ran on its own: PASS.** Started by the trigger at 13:35:43. It researched 7 sites and recorded 1 as unreachable. Researched records went from 7 to 14.
+- **Daily discovery: PENDING VERIFICATION.** It has not fired yet; the first scheduled run is about 6 AM. Fallback until then: "Run discovery now" in Pipeline.
+- **Timestamps:** Runs log rows written before version 14 show times shifted by the sheet's time-zone setting (for example, the 13:35 run is listed as 21:35Z the previous day). From version 14 the log stores exact timestamps.
+- **Browser clean-up:** the test sessions' stored codes and sign-in were removed from the browser used for testing.

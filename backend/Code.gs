@@ -121,7 +121,9 @@ function push_(user, items, who) {
         var why = stageCheck_(prev, it.v, who);
         if (why) { rejected.push(k + ': ' + why); return; }
         var ps = prev && prev.stage, ns = it.v && it.v.stage;
-        if (ns && ns !== ps) audit.push([new Date(), user + ' (' + who.role + ')', 'stage', k + ' · ' + (it.v.name || '') + ' · ' + (ps || 'new') + ' → ' + ns]);
+        var lastSt = it.v && it.v.stages && it.v.stages[it.v.stages.length - 1];
+        var actor = lastSt && lastSt.role === 'system' && lastSt.stage === ns ? 'SYSTEM / AUTOMATED PROCESS (sent from ' + user + "'s session)" : user + ' (' + who.role + ')';
+        if (ns && ns !== ps) audit.push([new Date(), actor, 'stage', k + ' · ' + (it.v.name || '') + ' · ' + (ps || 'new') + ' → ' + ns]);
       }
       const row = [k, val, user, now];
       if (index[k]) store.getRange(index[k], 1, 1, 4).setValues([row]);
@@ -290,7 +292,7 @@ const WD_PRESETS = {
   crypto: ['Q25401607'],
   payments: ['Q1956140']
 };
-const CH_SIC = { igaming: '92000', forex: '66120', gaming: '58210,62012', crypto: '66190', payments: '66190' };
+const CH_SIC = { igaming: '92000', forex: '66120', gaming: '58210', crypto: '66190', payments: '66190' };
 const GD_TERMS = {
   igaming: '(igaming OR "online casino" OR sportsbook OR "betting operator")',
   forex: '(forex OR "CFD broker" OR "FX broker")',
@@ -412,21 +414,24 @@ function site_(domain) {
   if (r.getResponseCode() >= 400) throw new Error('The website returned HTTP ' + r.getResponseCode() + '. It may block automated visits; check it by hand.');
   const html = r.getContentText().slice(0, 600000);
   if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) return [{ domain: d, blocked: true, src: 'Website check', note: 'The site shows a bot check. Not bypassed; check it by hand.' }];
+  return [parseSite_(d, html, base)];
+}
+function parseSite_(d, html, base) {
   const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const title = ((html.match(/<title[^>]*>([^<]{0,140})/i) || [])[1] || '').trim();
   const desc = ((html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{0,300})/i) || html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']{0,300})/i) || [])[1] || '').trim();
   const find = function (list) { return list.filter(function (x) { return new RegExp('\\b' + x[1] + '\\b', 'i').test(text); }).map(function (x) { return x[0]; }); };
-  return [{
-    domain: d, title: title, src: 'Website check',
+  return {
+    domain: d, title: title, src: 'Website check', hash: Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, text.slice(0, 200000))).slice(0, 16),
     payments: find([['Visa', 'visa'], ['Mastercard', 'mastercard'], ['Skrill', 'skrill'], ['Neteller', 'neteller'], ['PayPal', 'paypal'], ['Apple Pay', 'apple pay'], ['Google Pay', 'google pay'], ['Bank transfer', 'bank transfer|wire transfer'], ['Paysafecard', 'paysafecard'], ['Trustly', 'trustly'], ['PIX', 'pix'], ['UPI', 'upi'], ['GCash', 'gcash']]),
     crypto: find([['Bitcoin', 'bitcoin|btc'], ['USDT', 'usdt|tether'], ['USDC', 'usdc'], ['Ethereum', 'ethereum'], ['Crypto', 'crypto|cryptocurrency']]),
     licences: find([['Malta (MGA)', 'mga|malta gaming authority'], ['Curaçao', 'cura[cç]ao|gaming curacao'], ['UK Gambling Commission', 'gambling commission'], ['Isle of Man', 'isle of man'], ['Kahnawake', 'kahnawake'], ['Anjouan', 'anjouan'], ['CySEC', 'cysec'], ['FCA', 'financial conduct authority|fca'], ['ASIC', 'asic'], ['FSCA', 'fsca'], ['FSA Seychelles', 'seychelles'], ['Vanuatu (VFSC)', 'vfsc|vanuatu']]),
     signals: find([['Mentions payment problems', 'payment issues|withdrawal delays|deposit problems'], ['Hiring', 'careers|we.?re hiring|join our team'], ['Affiliate program', 'affiliate'], ['Multi-currency', 'multi.?currency|currencies']]),
     platforms: find([['API', 'api'], ['White label', 'white.?label'], ['Platform provider', 'platform provider|turnkey|b2b platform'], ['SoftSwiss', 'softswiss'], ['EveryMatrix', 'everymatrix'], ['Pragmatic Play', 'pragmatic play'], ['Evolution', 'evolution gaming'], ['MetaTrader', 'metatrader|mt4|mt5'], ['cTrader', 'ctrader'], ['B2Broker', 'b2broker']]),
     usCustomers: /\b(united states|usa)\b/i.test(text),
-    description: desc, url: r.getHeaders && (base + '/'), checked: new Date().toISOString().slice(0, 10),
+    description: desc, url: base + '/', checked: new Date().toISOString().slice(0, 10),
     note: 'Homepage read once, politely. Keywords only; no personal data kept.'
-  }];
+  };
 }
 
 function newsRss_(preset, q) {
@@ -547,28 +552,178 @@ function installDailyTrigger() {
   ScriptApp.newTrigger('hourlyResearch').timeBased().everyHours(1).create();
   Logger.log('Daily discovery and hourly website research scheduled.');
 }
-function hourlyResearch(e) { researchBatch_(e && e.triggerUid ? 'Hourly research' : 'Editor run', 8); }
 /** Reads the homepages of leads not yet researched (Tier A first). Each lead is saved as soon as it's done. */
+/* ---- Website research v3: small parallel batches, retry with backoff, caching ----
+ * Apps Script's UrlFetchApp has no per-request timeout, so one slow site used to stall a whole run.
+ * Now sites are fetched a few at a time with fetchAll (one request per site per batch, never more than
+ * RESEARCH_BATCH sites at once), the run stops starting new batches after RESEARCH_BUDGET_S seconds,
+ * and each record carries researchStatus:
+ *   evidence | no-evidence (reachable, nothing relevant) | blocked (robots/bot check/401/403)
+ *   unreachable (DNS, 404/410, or 3 failed tries) | temp-fail (429/5xx/timeout; retried after 1h, 4h, 24h)
+ * Reachable sites are re-checked after RECHECK_DAYS; if the page is unchanged (same hash) no new evidence is added.
+ */
+function rcfg_(k, d) { var v = Number(PropertiesService.getScriptProperties().getProperty(k)); return v > 0 ? v : d; }
+var RESEARCH_DONE_ = { 'evidence': 1, 'no-evidence': 1, 'blocked': 1, 'unreachable': 1 };
+function researchDue_(v, now) {
+  if (!v || !v.domain || v.file !== 'Live search' || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v.domain) || /linkedin\.com$/.test(v.domain)) return false;
+  var st = v.researchStatus;
+  if (!st) return !v.lastResearched || !!v.researchAttempt; // never researched, or an old run that hung
+  if (st === 'temp-fail') return !v.nextResearch || Date.parse(v.nextResearch) <= now;
+  if (st === 'evidence' || st === 'no-evidence') return v.lastChecked && (now - Date.parse(v.lastChecked)) > rcfg_('RECHECK_DAYS', 30) * 864e5;
+  return false;
+}
+function researchPri_(v) {
+  var c = v.category || '';
+  if (/operator|forex/i.test(c) || /igaming|forex/.test(v.preset || '')) return 0;
+  if (/game developer/i.test(c)) return 1;
+  if (/general it/i.test(c)) return 3;
+  return 2;
+}
+function fetchAllSafe_(urls) {
+  var opt = { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': UA } };
+  try { return UrlFetchApp.fetchAll(urls.map(function (u) { return Object.keys(opt).reduce(function (o, k) { o[k] = opt[k]; return o; }, { url: u }); })); }
+  catch (e) { // one bad address fails the whole batch: fall back to one-by-one
+    return urls.map(function (u) { try { return UrlFetchApp.fetch(u, opt); } catch (err) { return { error: String(err.message || err) }; } });
+  }
+}
+function robotsBlocked_(txt) {
+  var applies = false, blocked = false;
+  String(txt || '').split(/\r?\n/).forEach(function (line) {
+    var m = line.replace(/#.*/, '').trim().match(/^(user-agent|disallow)\s*:\s*(.*)$/i);
+    if (!m) return;
+    if (/user-agent/i.test(m[1])) applies = (m[2].trim() === '*' || /kaskade/i.test(m[2]));
+    else if (applies && m[2].trim() === '/') blocked = true;
+  });
+  return blocked;
+}
 function researchBatch_(trigger, n) {
-  var store = sheet_('Store', STORE), rows = store.getDataRange().getValues(), todo = [];
+  var store = sheet_('Store', STORE), rows = store.getDataRange().getValues(), todo = [], now = Date.now();
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]);
-    if (!v || !v.domain || v.lastResearched || v.researchAttempt || v.file !== 'Live search') continue;
-    todo.push({ row: i + 1, v: v, pri: /igaming|forex/.test(v.preset || '') ? 0 : 1 });
+    if (researchDue_(v, now)) todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });
-  var t0 = Date.now(), done = 0, failed = 0, today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  for (var k = 0; k < todo.length && done + failed < n; k++) {
-    if (Date.now() - t0 > 240000) break;
-    var r = todo[k].v; r.evidence = r.evidence || [];
-    r.researchAttempt = today; // marked first, so a site that hangs can't block the next run
-    store.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
-    try { applySite_(r, site_(r.domain)[0]); done++; } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed or timed out: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); failed++; }
-    store.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
+  var batch = rcfg_('RESEARCH_BATCH', 5), budget = rcfg_('RESEARCH_BUDGET_S', 150) * 1000, t0 = Date.now();
+  var today = new Date().toISOString().slice(0, 10), stats = { evidence: 0, 'no-evidence': 0, blocked: 0, unreachable: 0, 'temp-fail': 0, unchanged: 0 }, done = 0;
+  var save = function (t) { store.getRange(t.row, 1, 1, 4).setValues([['lead:' + t.v.id, JSON.stringify(t.v), trigger, Date.now()]]); };
+  var finish_ = function (t, status, w, note) {
+      var r = t.v; r.evidence = r.evidence || []; delete r.researchAttempt;
+      r.evidence = r.evidence.filter(function (e) { return e.source !== 'website' && e.url !== 'https://' + r.domain + '/'; }); // replace, never stack, website-derived evidence
+      if (status === 'temp-fail') {
+        r.researchTries = (r.researchTries || 0) + 1;
+        if (r.researchTries >= 3) { status = 'unreachable'; note += ' (3 attempts)'; }
+        else r.nextResearch = new Date(Date.now() + [3600e3, 4 * 3600e3, 24 * 3600e3][r.researchTries - 1]).toISOString();
+      }
+      r.researchStatus = status; r.lastChecked = today;
+      if (w) { applySite_(r, w); r.researchTries = 0; delete r.nextResearch; }
+      else { r.lastResearched = today; r.evidence.push({ field: 'website', claim: note, label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' }); }
+      if (status === 'no-evidence') r.evidence.push({ field: 'website', claim: 'Website reachable, but it names no licences, payment methods, crypto or platforms', label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' });
+      classify_(r);
+      stats[status]++; done++; save(t);
+    };
+  for (var s0 = 0; s0 < Math.min(todo.length, n) && Date.now() - t0 < budget; s0 += batch) {
+    var B = todo.slice(s0, Math.min(s0 + batch, n, todo.length));
+    B.forEach(function (t) { t.v.researchAttempt = today; save(t); }); // marked first: a hang can't block the next run
+    var robots = fetchAllSafe_(B.map(function (t) { return 'https://' + t.v.domain + '/robots.txt'; }));
+    var go = [];
+    B.forEach(function (t, j) { var rb = robots[j]; if (rb && !rb.error && rb.getResponseCode() === 200 && robotsBlocked_(rb.getContentText())) finish_(t, 'blocked', null, 'This site asks automated tools not to read it (robots.txt). Not checked.'); else go.push(t); });
+    var pages = go.length ? fetchAllSafe_(go.map(function (t) { return 'https://' + t.v.domain + '/'; })) : [];
+    go.forEach(function (t, j) {
+      var r = pages[j];
+      if (!r || r.error) { var msg = r && r.error || 'no response'; finish_(t, /dns|address unavailable|not found|invalid/i.test(msg) ? 'unreachable' : 'temp-fail', null, 'Website did not respond: ' + msg.slice(0, 100)); return; }
+      var code = r.getResponseCode();
+      if (code === 401 || code === 403) { finish_(t, 'blocked', null, 'The website refused automated access (HTTP ' + code + '). Not bypassed; check it by hand.'); return; }
+      if (code === 404 || code === 410) { finish_(t, 'unreachable', null, 'The website returned HTTP ' + code + '.'); return; }
+      if (code === 429 || code >= 500) { finish_(t, 'temp-fail', null, 'The website is temporarily unavailable (HTTP ' + code + ').'); return; }
+      var html = r.getContentText().slice(0, 600000);
+      if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) { finish_(t, 'blocked', null, 'The site shows a bot check. Not bypassed; check it by hand.'); return; }
+      var w = parseSite_(t.v.domain, html, 'https://' + t.v.domain);
+      if (t.v.site && t.v.site.hash === w.hash) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
+      var relevant = (w.licences.length + w.crypto.length + w.payments.length + w.platforms.length + w.signals.length) > 0 || !!(w.title || w.description);
+      finish_(t, relevant ? 'evidence' : 'no-evidence', w, '');
+    });
   }
-  sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website research', '', failed && !done ? 'FAILED' : 'OK', done + failed, done, 0, 0, failed ? failed + ' site(s) unreachable or blocked' : '', Math.round((Date.now() - t0) / 1000)]);
-  return { ok: true, researched: done, failed: failed, remaining: Math.max(0, todo.length - done - failed) };
+  var secs = Math.round((Date.now() - t0) / 1000);
+  sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website research', 'batch ' + batch, done || !todo.length ? 'OK' : 'FAILED', done, stats.evidence + stats['no-evidence'],
+    stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
+  return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
+}
+function hourlyResearch(e) { researchBatch_(e && e.triggerUid ? 'Hourly research' : 'Editor run', rcfg_('RESEARCH_PER_RUN', 30)); }
+
+/* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
+var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],
+  '62011': ['General IT / software', 'High'], '62012': ['General IT / software', 'High'], '62020': ['General IT / software', 'High'], '62090': ['General IT / software', 'High'], '58290': ['Software vendor', 'High'] };
+function classify_(r) {
+  if (r.categoryReview && r.categoryReview.by) return r; // a person's decision wins
+  var cat = '', conf = 'Low', basis = '';
+  var sic = ((r.evidence || []).map(function (e) { return e.claim; }).join(' ').match(/SIC ([\d, ]+)/) || [])[1];
+  if (sic) { var codes = sic.split(/[ ,]+/).filter(String); for (var i = 0; i < codes.length; i++) if (SIC_CAT_[codes[i]]) { cat = SIC_CAT_[codes[i]][0]; conf = SIC_CAT_[codes[i]][1]; basis = 'Companies House SIC ' + codes[i]; break; } }
+  if (!cat) {
+    var ind = String(r.industry || '').toLowerCase();
+    if (/gambl|casino|betting|lotter|sportsbook/.test(ind)) { cat = 'Gaming operator (gambling/betting)'; conf = 'Medium'; basis = 'Wikidata industry "' + r.industry + '"'; }
+    else if (/foreign exchange|forex|broker|contract for difference|cfd|securities/.test(ind)) { cat = 'Forex / securities dealer'; conf = 'Medium'; basis = 'Industry "' + r.industry + '"'; }
+    else if (/video game|game develop|game publish/.test(ind)) { cat = 'Game developer / publisher'; conf = 'Medium'; basis = 'Wikidata industry "' + r.industry + '"'; }
+    else if (/esport/.test(ind)) { cat = 'Esports organisation'; conf = 'Medium'; basis = 'Wikidata industry "' + r.industry + '"'; }
+    else if (/software|it services|computer/.test(ind)) { cat = 'General IT / software'; conf = 'Medium'; basis = 'Industry "' + r.industry + '"'; }
+    else if (ind) { cat = 'Other / unclear'; conf = 'Low'; basis = 'Industry "' + r.industry + '"'; }
+  }
+  var w = r.site || {};
+  if ((w.licences || []).some(function (l) { return /MGA|Cura|Gambling|Isle of Man|Kahnawake|Anjouan/.test(l); }) && /operator|developer|unclear|^$/i.test(cat)) { cat = 'Gaming operator (gambling/betting)'; conf = 'High'; basis += (basis ? '; ' : '') + 'gambling licence named on website'; }
+  if ((w.platforms || []).some(function (p) { return /White label|Platform provider/.test(p); }) && !/operator/i.test(cat)) { cat = 'Software vendor (gaming/trading platform)'; conf = 'Medium'; basis += (basis ? '; ' : '') + 'platform/white-label terms on website'; }
+  r.category = cat || 'Unclassified'; r.categoryConfidence = cat ? conf : 'Low'; r.categoryBasis = basis || 'No industry information';
+  return r;
+}
+/** Run once from the editor: adds category, confidence and basis to every existing lead. */
+function reclassifyAll() {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), n = 0;
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue;
+    var v = safeParse_(rows[i][1]); if (!v) continue;
+    var before = v.category; classify_(v);
+    if (v.category !== before) { st.getRange(i + 1, 2).setValue(JSON.stringify(v)); n++; }
+  }
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'SYSTEM / AUTOMATED PROCESS', 'classify', n + ' leads given a category with confidence and basis']);
+  Logger.log(n + ' leads classified');
+}
+
+/* ---- Audit correction (append-only). Original actor stays in column B; the correction is added beside it. ---- */
+var AUDIT_EXTRA_ = ['corrected_actor', 'correction_time', 'correction_reason'];
+function correctAuditAttribution() {
+  var sh = sheet_('Activity', ACTIVITY), data = sh.getDataRange().getValues(), now = new Date().toISOString();
+  if (String(data[0][4] || '') !== 'corrected_actor') sh.getRange(1, 5, 1, 3).setValues([AUDIT_EXTRA_]);
+  var LEG = /lead:9990000(00[2-9]|01\d|02\d|03[01])\b/, sys = 0, leg = 0, legIds = {};
+  var SYS_STAGES = /→ (Discovered|Potential Fit|Research Qualified|Insufficient Information)$/;
+  for (var i = 1; i < data.length; i++) {
+    var who = String(data[i][1]), act = String(data[i][2]), det = String(data[i][3]);
+    if (!/^Max \(max\)/.test(who) || data[i][4]) continue;
+    var label = '', reason = '';
+    if (LEG.test(det) && (act === 'stage' || act === 'push')) {
+      label = 'LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED';
+      reason = "Added by the retired in-browser search that ran automatically while Max's session was open; Max did not add these companies.";
+      (det.match(/lead:\d+/g) || []).forEach(function (k) { legIds[k] = 1; }); leg++;
+    } else if (act === 'stage' && SYS_STAGES.test(det) && !/lead:9990000001\b/.test(det)) {
+      label = 'SYSTEM / AUTOMATED PROCESS';
+      reason = "Automatic stage classification computed by the Hub in Max's browser and saved under his session; Max did not make this change.";
+      sys++;
+    } else if (act === 'push' && !/lead:9990000001\b|cfg:/.test(det) && /lead:/.test(det)) {
+      label = 'SYSTEM / AUTOMATED PROCESS';
+      reason = "Save of automatic stage changes sent from Max's session; Max did not make these changes.";
+      sys++;
+    }
+    if (label) sh.getRange(i + 1, 5, 1, 3).setValues([[label, now, reason]]);
+  }
+  // Mark the 30 records themselves (nothing deleted; original ids and dates kept)
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), recs = 0;
+  for (var j = 1; j < rows.length; j++) {
+    if (!legIds[rows[j][0]]) continue;
+    var v = safeParse_(rows[j][1]); if (!v) continue;
+    v.provenance = { actor: 'LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED', correctedAt: now, reason: 'Added by the retired in-browser search in Max\'s session, not by Max. Source data is still the public record cited.' };
+    st.getRange(j + 1, 1, 1, 4).setValues([[rows[j][0], JSON.stringify(v), 'Audit correction', Date.now()]]); recs++;
+  }
+  sh.appendRow([new Date(), 'Administrator (editor)', 'audit-correction', sys + ' rows relabelled SYSTEM / AUTOMATED PROCESS; ' + leg + ' rows relabelled LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED; ' + recs + ' lead records marked. Original actor values kept in column B.', '', now, 'Correction requested after production acceptance testing']);
+  Logger.log(JSON.stringify({ system: sys, legacy: leg, records: recs }));
+  return { system: sys, legacy: leg, records: recs };
 }
 function runDiscovery_(trigger) {
   var props = PropertiesService.getScriptProperties();
@@ -616,7 +771,7 @@ function runDiscovery_(trigger) {
         industry: src === 'ch' ? ({ igaming: 'Gambling and betting', forex: 'Forex / securities dealing', gaming: 'Gaming' })[preset] : (r.industry || preset), preset: preset,
         source: 'Live search · ' + r.src, sourceUrl: r.url, file: 'Live search', sources: [{ name: r.src, url: r.url, date: today }],
         discovered: today, lastChecked: today, added: today, stage: 'Discovered', stages: [{ stage: 'Discovered', at: at, by: trigger, role: 'system' }], evidence: ev, notes: '' };
-      newLeads.push(rec); added++;
+      classify_(rec); newLeads.push(rec); added++;
     });
     summary.found += (res || []).length; summary.added += added; summary.excluded += excl; summary.duplicates += dup;
     if (!res) summary.failures.push(src + '/' + preset + ': ' + err);
@@ -641,15 +796,15 @@ function runDiscovery_(trigger) {
 function applySite_(r, w) {
   var d = w.checked || new Date().toISOString().slice(0, 10), u = 'https://' + r.domain + '/';
   r.lastResearched = d;
-  if (w.blocked) { r.evidence.push({ field: 'website', claim: w.note, label: 'UNKNOWN', url: u, date: d }); return; }
+  if (w.blocked) { r.evidence.push({ field: 'website', claim: w.note, label: 'UNKNOWN', url: u, date: d, source: 'website' }); return; }
   r.site = w;
-  if (w.title || w.description) r.evidence.push({ field: 'business', claim: 'Website describes itself as: ' + (w.title + (w.description ? ' — ' + w.description : '')).slice(0, 260), label: 'CREDIBLE INDICATION', url: u, date: d });
-  if (w.licences && w.licences.length) r.evidence.push({ field: 'legitimacy', claim: 'Licences named on the website: ' + w.licences.join(', ') + ' (not checked against the regulator)', label: 'CREDIBLE INDICATION', url: u, date: d });
-  if (w.crypto && w.crypto.length) r.evidence.push({ field: 'product', claim: 'Website mentions ' + w.crypto.join(', '), label: 'CREDIBLE INDICATION', url: u, date: d });
-  if (w.payments && w.payments.length) r.evidence.push({ field: 'need', claim: 'Payment methods named: ' + w.payments.join(', '), label: 'CREDIBLE INDICATION', url: u, date: d });
-  if (w.platforms && w.platforms.length) r.evidence.push({ field: 'integration', claim: 'Platform/API terms on website: ' + w.platforms.join(', '), label: 'INFERENCE', url: u, date: d });
-  (w.signals || []).forEach(function (sg) { r.evidence.push({ field: /payment/i.test(sg) ? 'need' : 'signal', claim: sg, label: 'INFERENCE', url: u, date: d }); });
-  if (w.usCustomers) r.evidence.push({ field: 'eligibility', claim: 'Website mentions the United States: check whether US customers are served (flag for Max/compliance; not a rejection)', label: 'INFERENCE', url: u, date: d });
+  if (w.title || w.description) r.evidence.push({ field: 'business', claim: 'Website describes itself as: ' + (w.title + (w.description ? ' — ' + w.description : '')).slice(0, 260), label: 'CREDIBLE INDICATION', url: u, date: d, source: 'website' });
+  if (w.licences && w.licences.length) r.evidence.push({ field: 'legitimacy', claim: 'Licences named on the website: ' + w.licences.join(', ') + ' (not checked against the regulator)', label: 'CREDIBLE INDICATION', url: u, date: d, source: 'website' });
+  if (w.crypto && w.crypto.length) r.evidence.push({ field: 'product', claim: 'Website mentions ' + w.crypto.join(', '), label: 'CREDIBLE INDICATION', url: u, date: d, source: 'website' });
+  if (w.payments && w.payments.length) r.evidence.push({ field: 'need', claim: 'Payment methods named: ' + w.payments.join(', '), label: 'CREDIBLE INDICATION', url: u, date: d, source: 'website' });
+  if (w.platforms && w.platforms.length) r.evidence.push({ field: 'integration', claim: 'Platform/API terms on website: ' + w.platforms.join(', '), label: 'INFERENCE', url: u, date: d, source: 'website' });
+  (w.signals || []).forEach(function (sg) { r.evidence.push({ field: /payment/i.test(sg) ? 'need' : 'signal', claim: sg, label: 'INFERENCE', url: u, date: d, source: 'website' }); });
+  if (w.usCustomers) r.evidence.push({ field: 'eligibility', claim: 'Website mentions the United States: check whether US customers are served (flag for Max/compliance; not a rejection)', label: 'INFERENCE', url: u, date: d, source: 'website' });
 }
 
 /** Questionnaire approval lives in the team sheet (cfg:questionnaire), set by Max in the Hub. */

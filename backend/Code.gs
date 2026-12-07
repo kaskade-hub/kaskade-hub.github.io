@@ -429,6 +429,7 @@ function parseSite_(d, html, base) {
     signals: find([['Mentions payment problems', 'payment issues|withdrawal delays|deposit problems'], ['Hiring', 'careers|we.?re hiring|join our team'], ['Affiliate program', 'affiliate'], ['Multi-currency', 'multi.?currency|currencies']]),
     platforms: find([['API', 'api'], ['White label', 'white.?label'], ['Platform provider', 'platform provider|turnkey|b2b platform'], ['SoftSwiss', 'softswiss'], ['EveryMatrix', 'everymatrix'], ['Pragmatic Play', 'pragmatic play'], ['Evolution', 'evolution gaming'], ['MetaTrader', 'metatrader|mt4|mt5'], ['cTrader', 'ctrader'], ['B2Broker', 'b2broker']]),
     usCustomers: /\b(united states|usa)\b/i.test(text),
+    opp: oppSignals_(text),
     description: desc, url: base + '/', checked: new Date().toISOString().slice(0, 10),
     note: 'Homepage read once, politely. Keywords only; no personal data kept.'
   };
@@ -569,6 +570,7 @@ function researchDue_(v, now) {
   var st = v.researchStatus;
   if (!st) return !v.lastResearched || !!v.researchAttempt; // never researched, or an old run that hung
   if (st === 'temp-fail') return !v.nextResearch || Date.parse(v.nextResearch) <= now;
+  if ((st === 'evidence' || st === 'no-evidence') && !(v.site && v.site.opp)) return true; // one-time refresh: researched before payment signals existed
   if (st === 'evidence' || st === 'no-evidence') return v.lastChecked && (now - Date.parse(v.lastChecked)) > rcfg_('RECHECK_DAYS', 30) * 864e5;
   return false;
 }
@@ -619,7 +621,7 @@ function researchBatch_(trigger, n) {
       if (w) { applySite_(r, w); r.researchTries = 0; delete r.nextResearch; }
       else { r.lastResearched = today; r.evidence.push({ field: 'website', claim: note, label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' }); }
       if (status === 'no-evidence') r.evidence.push({ field: 'website', claim: 'Website reachable, but it names no licences, payment methods, crypto or platforms', label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' });
-      classify_(r);
+      classify_(r); opportunity_(r);
       stats[status]++; done++; save(t);
     };
   for (var s0 = 0; s0 < Math.min(todo.length, n) && Date.now() - t0 < budget; s0 += batch) {
@@ -639,7 +641,7 @@ function researchBatch_(trigger, n) {
       var html = r.getContentText().slice(0, 600000);
       if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) { finish_(t, 'blocked', null, 'The site shows a bot check. Not bypassed; check it by hand.'); return; }
       var w = parseSite_(t.v.domain, html, 'https://' + t.v.domain);
-      if (t.v.site && t.v.site.hash === w.hash) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
+      if (t.v.site && t.v.site.hash === w.hash && t.v.site.opp) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
       var relevant = (w.licences.length + w.crypto.length + w.payments.length + w.platforms.length + w.signals.length) > 0 || !!(w.title || w.description);
       finish_(t, relevant ? 'evidence' : 'no-evidence', w, '');
     });
@@ -771,7 +773,7 @@ function runDiscovery_(trigger) {
         industry: src === 'ch' ? ({ igaming: 'Gambling and betting', forex: 'Forex / securities dealing', gaming: 'Gaming' })[preset] : (r.industry || preset), preset: preset,
         source: 'Live search · ' + r.src, sourceUrl: r.url, file: 'Live search', sources: [{ name: r.src, url: r.url, date: today }],
         discovered: today, lastChecked: today, added: today, stage: 'Discovered', stages: [{ stage: 'Discovered', at: at, by: trigger, role: 'system' }], evidence: ev, notes: '' };
-      classify_(rec); newLeads.push(rec); added++;
+      classify_(rec); opportunity_(rec); newLeads.push(rec); added++;
     });
     summary.found += (res || []).length; summary.added += added; summary.excluded += excl; summary.duplicates += dup;
     if (!res) summary.failures.push(src + '/' + preset + ': ' + err);
@@ -871,4 +873,75 @@ function correctTestAttribution() {
   }
   sh.appendRow([new Date(), 'Administrator (editor)', 'audit-correction', test + ' rows relabelled ACCEPTANCE TEST / ADMINISTRATOR TEST SESSION; ' + leg + ' rows relabelled LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED. Original actor values kept in column B.', '', now, 'No Max or Gloria action had been performed by them when this correction ran']);
   Logger.log(JSON.stringify({ test: test, legacy: leg }));
+}
+
+/* ===================== Payment Opportunity Intelligence v1 =====================
+ * Rule-based, no AI calls. Uses only what the merchant's own website says (plus category).
+ * Every finding is stored as evidence with its URL, date and label. Website statements are
+ * CREDIBLE INDICATION (the merchant says so; not independently verified). Anything deduced is INFERENCE.
+ */
+var OPP_VERSION = 1;
+var PSP_LIST_ = [['Skrill','skrill'],['Neteller','neteller'],['Paysafe','paysafe(card)?'],['Trustly','trustly'],['Nuvei','nuvei'],['Stripe','stripe'],['Adyen','adyen'],['Worldpay','worldpay'],['Checkout.com','checkout\\.com'],['PayPal','paypal'],['MoonPay','moonpay'],['Banxa','banxa'],['Coinbase Commerce','coinbase commerce'],['CoinsPaid','coinspaid'],['BitPay','bitpay'],['Praxis','praxis cashier'],['PaymentIQ','paymentiq'],['MuchBetter','muchbetter'],['Jeton','jeton'],['AstroPay','astropay'],['Interac','interac'],['PIX','\\bpix\\b'],['Papara','papara']];
+function oppSignals_(text) {
+  var t = String(text || '').slice(0, 300000), has = function (rx) { var m = t.match(rx); return m ? m[0].slice(0, 80) : ''; };
+  return {
+    cryptoAccept: has(/\b(pay|deposit|withdraw|top[- ]?up|fund)\w*\s+(with|in|using|via)\s+(crypto(currenc(y|ies))?|bitcoin|btc|usdt|tether|usdc|ethereum|eth|litecoin)\b|\b(we|now)\s+accept\s+(crypto|bitcoin|usdt|cryptocurrenc)\w*|\bcrypto\s+(casino|deposits?|payments?\s+accepted)|\bbitcoin\s+casino\b/i),
+    cryptoNegative: has(/\b(do(es)? not|don't|no longer)\s+(accept|support)\s+(crypto|bitcoin|cryptocurrenc)\w*/i),
+    ramp: has(/\b(buy|sell)\s+(crypto|bitcoin|usdt|btc)\b|\bon-?ramp\b|\boff-?ramp\b|\bfiat[- ]to[- ]crypto\b|\bcrypto[- ]to[- ]fiat\b|\bcash\s*out\s+(to|into)\s+(your\s+)?(bank|fiat)\b/i),
+    providers: PSP_LIST_.filter(function (p) { return new RegExp('\\b' + p[1], 'i').test(t); }).map(function (p) { return p[0]; }),
+    friction: has(/\b(payment|deposit|withdrawal)s?\s+(issues?|problems?|delays?|declined|failures?)\b|\bdelayed\s+withdrawals?\b|\bwithdrawal\s+(times?|limits?)\s+(of|up to)\s+\d+\s*(business\s+)?days\b/i),
+    crossBorder: has(/\bmulti[- ]?currenc(y|ies)\b|\bcross[- ]border\b|\b(available|operating|players|clients|customers)\s+in\s+\d{2,3}\+?\s+countries\b|\bworldwide\s+(payments?|customers|clients|players)\b|\blocal\s+payment\s+methods\b/i),
+    subscription: has(/\b(subscriptions?|recurring\s+(billing|payments?)|monthly\s+plan|membership\s+fee)\b/i),
+    platform: has(/\b(white[- ]?label|turnkey\s+(platform|solution)|b2b\s+(platform|solutions?)|platform\s+provider|aggregator|payment\s+(api|integration)|integrat(e|ion)\s+(with\s+)?(our|the)\s+api|liquidity\s+provider|prime\s+of\s+prime)\b/i),
+    expansion: has(/\b(now\s+(live|available|launched)\s+in|launch(ed|es|ing)\s+in|expan(ds|ded|ding|sion)\s+(in)?to)\s+[A-Z][a-z]+/)
+  };
+}
+var OPP_CLASS_ = { A: 'DIRECT CRYPTO PAYMENT OPPORTUNITY', B: 'FIAT-TO-CRYPTO OPPORTUNITY', C: 'PLATFORM INTEGRATION OPPORTUNITY', D: 'PAYMENT INFRASTRUCTURE OPPORTUNITY', E: 'POTENTIAL — NEEDS VALIDATION', F: 'NO DEMONSTRATED FIT' };
+function opportunity_(r) {
+  var w = r.site || {}, o = w.opp, today = new Date().toISOString().slice(0, 10), u = r.domain ? 'https://' + r.domain + '/' : '';
+  var ev = [], reasons = [], conflicts = [];
+  var add = function (claim, label) { ev.push({ field: 'opportunity', claim: claim, label: label, url: u, date: r.lastChecked || r.lastResearched || today, source: 'opportunity' }); };
+  if (!r.category) classify_(r);
+  var relevant = /operator|forex|game developer|esports|software vendor/i.test(r.category || '');
+  var cls;
+  if (!o) {
+    cls = relevant ? 'E' : 'F';
+    reasons.push(r.researchStatus && !/evidence/.test(r.researchStatus) ? 'Website could not be researched (' + r.researchStatus + ')' : 'Website not yet researched for payment signals');
+    reasons.push(relevant ? 'Category "' + r.category + '" is relevant, but no payment use case is established' : 'Category "' + (r.category || 'Unclassified') + '" is not a priority merchant type');
+  } else {
+    if (o.cryptoAccept) add('Website says: "' + o.cryptoAccept + '"', 'CREDIBLE INDICATION');
+    if (o.cryptoNegative) { add('Website says: "' + o.cryptoNegative + '"', 'CONFLICTING INFORMATION'); conflicts.push('Website both mentions crypto and says it is not accepted'); }
+    if (o.ramp) add('Website mentions buying/selling or cashing out crypto: "' + o.ramp + '"', 'CREDIBLE INDICATION');
+    if (o.providers && o.providers.length) add('Payment providers named on website: ' + o.providers.join(', '), 'CREDIBLE INDICATION');
+    if (o.friction) add('Website mentions payment friction: "' + o.friction + '"', 'CREDIBLE INDICATION');
+    if (o.crossBorder) add('Cross-border / multi-currency signal: "' + o.crossBorder + '"', 'CREDIBLE INDICATION');
+    if (o.subscription) add('Recurring payments signal: "' + o.subscription + '"', 'CREDIBLE INDICATION');
+    if (o.platform) add('Platform / integration signal: "' + o.platform + '"', 'CREDIBLE INDICATION');
+    if (o.expansion) add('Expansion signal: "' + o.expansion + '"', 'CREDIBLE INDICATION');
+    var cryptoNames = (w.crypto || []).filter(function (c) { return c !== 'Crypto'; });
+    var infra = [o.providers && o.providers.length >= 2, !!o.friction, !!o.crossBorder, !!o.subscription].filter(Boolean).length;
+    if (o.cryptoAccept && !o.cryptoNegative) { cls = 'A'; reasons.push('The merchant\'s website states it accepts or takes deposits in crypto'); }
+    else if (o.ramp) { cls = 'B'; reasons.push('The website mentions buying, selling or cashing out crypto (fiat ↔ crypto need)'); }
+    else if (o.platform && /software vendor|platform/i.test(r.category || '') || (o.platform && /white[- ]?label|turnkey|b2b|platform provider|aggregator/i.test(o.platform))) { cls = 'C'; reasons.push('Platform or B2B infrastructure company: integrating Kaskade could enable several merchants'); }
+    else if (infra >= 2) { cls = 'D'; reasons.push('Two or more payment-infrastructure signals: ' + [o.providers && o.providers.length >= 2 ? 'several payment providers' : '', o.friction ? 'payment friction' : '', o.crossBorder ? 'cross-border/multi-currency' : '', o.subscription ? 'recurring payments' : ''].filter(String).join(', ')); }
+    else if (relevant || cryptoNames.length) { cls = 'E'; reasons.push(cryptoNames.length ? 'Crypto is mentioned (' + cryptoNames.join(', ') + ') but acceptance is not stated' : 'Relevant category "' + r.category + '", but the website shows no specific payment use case'); if (cryptoNames.length) add('Crypto terms appear on the website without an acceptance statement', 'INFERENCE'); }
+    else { cls = 'F'; reasons.push('Website researched: no crypto, ramp, platform or payment-infrastructure evidence, and the category is not a priority'); }
+    if (cls !== 'A' && cryptoNames.length && /operator|forex/i.test(r.category || '')) add('Gaming/Forex operator mentioning crypto may need on/off-ramp: unconfirmed', 'INFERENCE');
+  }
+  r.evidence = (r.evidence || []).filter(function (e) { return e.source !== 'opportunity'; }).concat(ev);
+  r.opp = { cls: cls, label: OPP_CLASS_[cls], reasons: reasons, conflicts: conflicts, version: OPP_VERSION, at: new Date().toISOString(), basis: o ? 'website ' + (r.lastChecked || r.lastResearched || '') : 'category only' };
+  return r;
+}
+/** Run from the editor: classifies every lead from already-stored data. No web requests. */
+function classifyOpportunities() {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), n = 0, counts = {};
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue;
+    var v = safeParse_(rows[i][1]); if (!v) continue;
+    opportunity_(v); counts[v.opp.cls] = (counts[v.opp.cls] || 0) + 1;
+    st.getRange(i + 1, 2).setValue(JSON.stringify(v)); n++;
+  }
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'SYSTEM / AUTOMATED PROCESS', 'opportunity', n + ' leads classified ' + JSON.stringify(counts)]);
+  Logger.log(JSON.stringify(counts));
+  return counts;
 }

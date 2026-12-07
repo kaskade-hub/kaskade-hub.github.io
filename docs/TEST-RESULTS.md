@@ -33,3 +33,11 @@ Extra security checks (all PASS):
 - A file that was already imported is blocked unless someone confirms.
 
 To re-run the tests: see `/tmp/gas/test.js` and `/tmp/e2e/e2e.py` in the build environment. They aren't shipped, because they contain test fixtures only.
+
+## Live run on the deployed backend (version 10, 7 Dec 2026)
+- **Server discovery**: 6 searches, all OK. It saved 482 real companies after removing US, OFAC and competitor records and duplicates.
+  - Wikidata: iGaming 83, Forex 14, gaming 68–73.
+  - Companies House: iGaming 98, Forex 100, gaming 100. The gaming search uses software SIC codes, so expect noise in that set.
+- **Problem found and fixed**: the first version saved leads only after website research, so a run that hit Apps Script's 6-minute limit lost everything. Leads are now saved first, and each website is marked before it's fetched, so a hanging site can't block later runs.
+- **Website research** is slow on the live system (some sites take a minute or more to answer, and Apps Script can't set a timeout). At release, 6 of 143 companies with a website had been researched. The hourly job keeps working through the rest, Tier A first.
+- **Schedule**: daily discovery and hourly research triggers are installed. Neither had fired unattended at release time.

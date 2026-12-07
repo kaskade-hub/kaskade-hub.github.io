@@ -576,6 +576,7 @@ function runDiscovery_(trigger) {
     if (!res) summary.failures.push(src + '/' + preset + ': ' + err);
     runs.appendRow([new Date(), trigger, src === 'ch' ? 'UK Companies House' : 'Wikidata', preset, res ? 'OK' : (/NOT CONNECTED/.test(err) ? 'NOT CONNECTED' : 'FAILED'), (res || []).length, added, excl, dup, err, Math.round((Date.now() - t0) / 1000)]);
   });
+  Logger.log('Discovery searches done: ' + newLeads.length + ' new leads');
   // Save new leads first, so a slow website never loses the results
   var startRow = 0;
   if (newLeads.length) {
@@ -585,6 +586,7 @@ function runDiscovery_(trigger) {
       store.getRange(startRow, 1, newLeads.length, 4).setValues(newLeads.map(function (r) { return ['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]; }));
     } finally { lock.releaseLock(); }
   }
+  Logger.log('Saved new leads');
   // Website research: Tier A first, polite, stops before Apps Script's time limit
   var checked = 0, t0 = Date.now();
   var order = newLeads.map(function (r, i) { return i; }).filter(function (i) { return newLeads[i].domain; })
@@ -592,6 +594,7 @@ function runDiscovery_(trigger) {
   for (var oi = 0; oi < order.length; oi++) {
     if (Date.now() - t0 > 150000) break;
     var r = newLeads[order[oi]];
+    Logger.log('Website ' + (oi + 1) + ': ' + r.domain);
     try { applySite_(r, site_(r.domain)[0]); } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); }
     store.getRange(startRow + order[oi], 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
     checked++;

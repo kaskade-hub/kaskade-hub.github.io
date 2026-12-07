@@ -539,14 +539,15 @@ function connectors_() {
 }
 function norm_(s) { return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|llc|inc|plc|gmbh|s\.?a\.?|b\.?v\.?|corp(oration)?|holdings?|group|co)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); }
 function dom_(s) { return String(s || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#\s]/)[0]; }
-function dailyDiscovery() { runDiscovery_('Daily schedule'); }
+/** Triggers pass an event with triggerUid; a run started by hand from the editor doesn't, so it is labelled differently. */
+function dailyDiscovery(e) { runDiscovery_(e && e.triggerUid ? 'Daily schedule' : 'Editor run'); }
 function installDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyDiscovery' || t.getHandlerFunction() === 'hourlyResearch') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dailyDiscovery').timeBased().everyDays(1).atHour(6).create();
   ScriptApp.newTrigger('hourlyResearch').timeBased().everyHours(1).create();
   Logger.log('Daily discovery and hourly website research scheduled.');
 }
-function hourlyResearch() { researchBatch_('Hourly research', 8); }
+function hourlyResearch(e) { researchBatch_(e && e.triggerUid ? 'Hourly research' : 'Editor run', 8); }
 /** Reads the homepages of leads not yet researched (Tier A first). Each lead is saved as soon as it's done. */
 function researchBatch_(trigger, n) {
   var store = sheet_('Store', STORE), rows = store.getDataRange().getValues(), todo = [];

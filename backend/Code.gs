@@ -855,3 +855,20 @@ function repairDuplicateIds() {
   sheet_('Activity', ACTIVITY).appendRow([new Date(), 'Administrator (editor)', 'repair', fixed + ' duplicate lead ids re-keyed']);
   Logger.log(fixed + ' duplicate lead ids re-keyed');
 }
+
+/**
+ * Second correction (append-only): every Max/Gloria action recorded before the new codes were handed out
+ * was made by the administrator's acceptance tests using test logins, not by Max or Gloria.
+ * The cfg:sweep row came from the retired in-browser search.
+ */
+function correctTestAttribution() {
+  var sh = sheet_('Activity', ACTIVITY), data = sh.getDataRange().getValues(), now = new Date().toISOString(), cutoff = Date.parse('2026-12-07T05:25:00Z'), test = 0, leg = 0;
+  for (var i = 1; i < data.length; i++) {
+    var who = String(data[i][1]), det = String(data[i][3]), t = data[i][0] instanceof Date ? data[i][0].getTime() : Date.parse(data[i][0]);
+    if (!/^(Max \(max\)|Gloria \(gloria\))/.test(who) || data[i][4] || !(t < cutoff)) continue;
+    if (/cfg:sweep/.test(det)) { sh.getRange(i + 1, 5, 1, 3).setValues([['LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED', now, "Marker saved by the retired in-browser search while the session was signed in as Max; Max did not do this."]]); leg++; continue; }
+    sh.getRange(i + 1, 5, 1, 3).setValues([['ACCEPTANCE TEST / ADMINISTRATOR TEST SESSION', now, 'Production acceptance test run by the administrator using the ' + (/Max/.test(who) ? 'Max' : 'Gloria') + ' test login before codes were issued; not performed by ' + (/Max/.test(who) ? 'Max' : 'Gloria') + '.']]); test++;
+  }
+  sh.appendRow([new Date(), 'Administrator (editor)', 'audit-correction', test + ' rows relabelled ACCEPTANCE TEST / ADMINISTRATOR TEST SESSION; ' + leg + ' rows relabelled LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED. Original actor values kept in column B.', '', now, 'No Max or Gloria action had been performed by them when this correction ran']);
+  Logger.log(JSON.stringify({ test: test, legacy: leg }));
+}

@@ -70,6 +70,13 @@ function doPost(e) {
     case 'discover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start discovery.' });
       return out_(runDiscovery_('Manual · ' + uname));
+    case 'release':
+      return out_(suppressionDecision_(body, who, uname, false));
+    case 'suppress':
+      return out_(suppressionDecision_(body, who, uname, true));
+    case 'screen':
+      if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can run contact screening.' });
+      return out_(screenAll_(uname));
     case 'website':
       return out_(websiteDecision_(body, who, uname));
     case 'recover':
@@ -111,20 +118,28 @@ function push_(user, items, who) {
     const index = {};
     for (let i = 1; i < rows.length; i++) index[rows[i][0]] = i + 1;
     const now = Date.now();
-    let saved = 0;
+    let saved = 0; var SUPIDX_ = null;
     var rejected = [], audit = [];
     items.slice(0, MAX_ITEMS).forEach(function (it) {
       const k = String(it.k || '').slice(0, 200);
       if (!/^(q|lead|cfg):/.test(k)) return;
-      const val = JSON.stringify(it.v === undefined ? null : it.v);
+      var val = JSON.stringify(it.v === undefined ? null : it.v);
       if (val.length > MAX_VALUE) { rejected.push(k + ': too large'); return; }
       if (k === 'cfg:questionnaire' && who.role !== 'max' && who.role !== 'admin') { rejected.push(k + ': only Max can approve the questionnaire'); return; }
       if (/^cfg:(email|imports|review)$/.test(k) && who.role !== 'admin') { rejected.push(k + ': administrator only'); return; }
       if (/^q:/.test(k) && who.role === 'gloria' && !/^q:gloria:/.test(k)) { rejected.push(k + ': Gloria can only save her own merchant validation forms'); return; }
       if (/^lead:/.test(k)) {
         var prev = index[k] ? safeParse_(rows[index[k] - 1][1]) : null;
+        if (it.v && typeof it.v === 'object') {
+          if (prev && prev.suppression) it.v.suppression = prev.suppression;          // only the release/suppress actions change it
+          else if (prev && isSupSource_(it.v)) it.v.suppression = suppressionFor_(it.v, {});   // an existing lead now linked to Max's files
+          else if (prev) delete it.v.suppression;
+          else { if (!SUPIDX_) SUPIDX_ = supIndex_(rows); var sp = suppressionFor_(it.v, SUPIDX_); if (sp) it.v.suppression = sp; else delete it.v.suppression; }
+          if (prev && prev.integration) it.v.integration = prev.integration;
+        }
         var why = stageCheck_(prev, it.v, who) || websiteGuard_(prev, it.v, who);
         if (why) { rejected.push(k + ': ' + why); return; }
+        val = JSON.stringify(it.v);
         var ps = prev && prev.stage, ns = it.v && it.v.stage;
         var lastSt = it.v && it.v.stages && it.v.stages[it.v.stages.length - 1];
         var actor = lastSt && lastSt.role === 'system' && lastSt.stage === ns ? 'SYSTEM / AUTOMATED PROCESS (sent from ' + user + "'s session)" : user + ' (' + who.role + ')';
@@ -518,6 +533,8 @@ function stageCheck_(prev, next, who) {
   if (!next || typeof next !== 'object') return '';
   var ps = prev && prev.stage, ns = next.stage;
   if (ns && ns !== ps && STAGE_ROLE[ns] && STAGE_ROLE[ns].indexOf(who.role) < 0) return 'only ' + STAGE_ROLE[ns].join(' or ') + ' can move a lead to ' + ns;
+  var sup = (next.suppression || (prev && prev.suppression));
+  if (sup && sup.suppressed && ns && ns !== ps && OUTREACH_STAGES_[ns]) return 'suppressed contact (' + sup.status + '): it cannot move to ' + ns + ' until Max or an administrator releases it with a reason';
   var pa = prev && prev.max && prev.max.approval, na = next.max && next.max.approval;
   if (na && na !== pa && who.role !== 'max' && who.role !== 'admin') return 'only Max can record his approval';
   var pps = prev && prev.partnerStage, nps = next.partnerStage;
@@ -652,7 +669,7 @@ function researchBatch_(trigger, n) {
       var w = parseSite_(t.v.domain, html, 'https://' + t.v.domain);
       if (t.v.site && t.v.site.hash === w.hash && t.v.site.opp) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
       var relevant = (w.licences.length + w.crypto.length + w.payments.length + w.platforms.length + w.signals.length) > 0 || !!(w.title || w.description);
-      if (w.opp && (w.opp.platform || w.opp.b2b || w.opp.network)) { try { w.platformProbe = platformProbe_(t.v.domain); } catch (e) { w.platformProbe = { error: String(e.message || e).slice(0, 100) }; } }
+      if ((w.opp && (w.opp.platform || w.opp.b2b || w.opp.network)) || /software|platform|general it/i.test(t.v.category || '')) { try { w.platformProbe = platformProbe_(t.v.domain); } catch (e) { w.platformProbe = { error: String(e.message || e).slice(0, 100) }; } }
       finish_(t, relevant ? 'evidence' : 'no-evidence', w, '');
     });
   }
@@ -796,6 +813,8 @@ function runDiscovery_(trigger) {
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       startRow = store.getLastRow() + 1;
+      var sidx = supIndex_(store.getDataRange().getValues());
+      newLeads.forEach(function (r) { var sp = suppressionFor_(r, sidx); if (sp) r.suppression = sp; });
       store.getRange(startRow, 1, newLeads.length, 4).setValues(newLeads.map(function (r) { return ['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]; }));
     } finally { lock.releaseLock(); }
   }
@@ -942,8 +961,13 @@ function opportunity_(r) {
     if (o.b2b) platEv.push('Website describes serving businesses: "' + o.b2b + '"');
     if (o.network) platEv.push('Website states a merchant/operator network: "' + o.network + '"');
     if (pp.partners) platEv.push('Partner/integration page found at ' + pp.partners);
-    var isPlatform = !!(o.platform || /software vendor|platform/i.test(r.category || '')) && platEv.length >= 1 && (pp.docs || o.b2b || o.network);
+    var platformish = !!(o.platform || /software|platform|general it/i.test(r.category || ''));
+    // Formal partner model needs evidence of serving MULTIPLE merchants. API docs prove technical capability only.
+    var isPlatform = platformish && !!(o.b2b || o.network);
+    var isCandidate = !isPlatform && platformish && !!pp.docs;
     r.entityType = isPlatform ? 'platform' : 'merchant';
+    r.integration = isPlatform ? 'FORMAL PLATFORM PARTNER' : (isCandidate ? 'PLATFORM INTEGRATION CANDIDATE' : 'DIRECT MERCHANT INTEGRATION');
+    r.integrationNote = 'Kaskade\'s API is public: integration is technically possible without approval. This shows feasibility, not commercial interest.';
     r.platform = isPlatform ? { evidence: platEv, docs: pp.docs || '', partners: pp.partners || '', network: o.network || '', at: today } : (o.platform ? { candidateOnly: true, note: 'Platform words on the website but no evidence of a product serving third-party merchants', at: today } : undefined);
     platEv.forEach(function (x) { add(x, 'CREDIBLE INDICATION'); });
     if (o.cryptoAccept && !o.cryptoNegative) { cls = 'A'; reasons.push('The merchant\'s website states it accepts or takes deposits in crypto'); }
@@ -1104,3 +1128,104 @@ function domainTaken_(rows, d) {
 /** Turns unattended website recovery on, only after a controlled batch was checked. */
 function enableUnattendedRecovery() { PropertiesService.getScriptProperties().setProperty('RECOVERY_UNATTENDED', 'on'); Logger.log('Unattended recovery: on'); }
 function disableUnattendedRecovery() { PropertiesService.getScriptProperties().deleteProperty('RECOVERY_UNATTENDED'); Logger.log('Unattended recovery: off'); }
+
+/* ---- Historical-contact suppression (do-not-contact) ----
+ * Every record imported from Max's files is SUPPRESSED until reviewed. New prospects that match one are suppressed too;
+ * uncertain matches are suppressed as NEEDS REVIEW. Only the release action (Max or admin, reason required) lifts it.
+ */
+var SUP_STATUSES = ['EXISTING CUSTOMER', 'ACTIVE DISCUSSION', 'REJECTED', 'LOST OPPORTUNITY', 'DO NOT CONTACT', 'STATUS UNKNOWN'];
+var OUTREACH_STAGES_ = { 'Outreach Approved': 1, 'Contacted': 1, 'Interested': 1, 'Sales Qualified': 1 };
+var SUP_LIST_ = { historical: 1, customer: 1, active: 1, lost: 1, dnc: 1 };
+function supNorm_(t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|plc|llp|llc|inc|corp|corporation|gmbh|s\.?a|b\.?v|group|holdings?|the)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function supDom_(d) { return String(d || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#]/)[0]; }
+function supPhone_(p) { var d = String(p || '').replace(/\D/g, ''); return d.length >= 7 ? d.slice(-9) : ''; }
+function supEmails_(r) { var t = [r.email, r.contactEmail, (r.original ? JSON.stringify(r.original) : '')].join(' '); return (t.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || []).map(function (e) { return e.toLowerCase(); }); }
+function supPhones_(r) { var t = [r.phone, r.contactPhone, (r.original ? JSON.stringify(r.original) : '')].join(' '); return (t.match(/\+?\d[\d\s().-]{6,}\d/g) || []).map(supPhone_).filter(String); }
+function isSupSource_(v) { return !!(v && (v.historical || SUP_LIST_[v.listType])); }
+/** Status from the file only when the file says it clearly. Otherwise STATUS UNKNOWN: never guessed. */
+function supStatus_(v) {
+  var m = { customer: 'EXISTING CUSTOMER', active: 'ACTIVE DISCUSSION', lost: 'LOST OPPORTUNITY', dnc: 'DO NOT CONTACT' };
+  if (m[v.listType]) return m[v.listType];
+  var st = String(v.importStatus || '').toLowerCase();
+  if (/do not contact|dnc|unsubscribe/.test(st)) return 'DO NOT CONTACT';
+  if (/reject|declin|not interested/.test(st)) return 'REJECTED';
+  if (/customer|client|onboarded|live|active merchant/.test(st)) return 'EXISTING CUSTOMER';
+  if (/discussion|negotiat|in talks|ongoing|pipeline/.test(st)) return 'ACTIVE DISCUSSION';
+  if (/lost|closed lost|churn/.test(st)) return 'LOST OPPORTUNITY';
+  return 'STATUS UNKNOWN';
+}
+function supIndex_(rows) {
+  var ix = { email: {}, phone: {}, domain: {}, name: {}, person: {}, list: [] };
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue;
+    var v = safeParse_(rows[i][1]); if (!isSupSource_(v)) continue;
+    var ref = { id: v.id, name: v.name, status: (v.suppression && v.suppression.status) || supStatus_(v) };
+    supEmails_(v).forEach(function (e) { ix.email[e] = ref; var dm = e.split('@')[1]; if (!/^(gmail|yahoo|outlook|hotmail|icloud|proton|aol|live)\./.test(dm)) ix.domain[dm] = ix.domain[dm] || ref; });
+    supPhones_(v).forEach(function (p) { ix.phone[p] = ref; });
+    if (v.domain) ix.domain[supDom_(v.domain)] = ref;
+    var n = supNorm_(v.name); if (n) ix.name[n] = ref;
+    if (v.contact) ix.person[supNorm_(v.contact)] = ref;
+    ix.list.push({ n: n, ref: ref });
+  }
+  return ix;
+}
+function dice_(a, b) { var bg = function (t) { t = t.replace(/ /g, ''); var m = {}, n = 0; for (var i = 0; i < t.length - 1; i++) { var k = t.slice(i, i + 2); m[k] = (m[k] || 0) + 1; n++; } return [m, Math.max(1, n)]; };
+  var A = bg(a), B = bg(b), o = 0; for (var k in A[0]) o += Math.min(A[0][k], B[0][k] || 0); return 2 * o / (A[1] + B[1]); }
+/** Returns the suppression to apply to a record, or null when it does not match any historical contact. */
+function suppressionFor_(v, ix) {
+  var today = new Date().toISOString().slice(0, 10);
+  if (isSupSource_(v)) return { suppressed: true, status: supStatus_(v), reason: 'Imported from Max\'s historical contacts: suppressed until reviewed', source: (v.sources && v.sources[0] && v.sources[0].name) || v.source || 'Historical import', date: today, reviewer: '', history: [] };
+  var hit = null, how = '';
+  supEmails_(v).some(function (e) { if (ix.email[e]) { hit = ix.email[e]; how = 'same email ' + e; } return hit; });
+  if (!hit) supPhones_(v).some(function (p) { if (ix.phone[p]) { hit = ix.phone[p]; how = 'same phone number'; } return hit; });
+  if (!hit && v.domain && ix.domain[supDom_(v.domain)]) { hit = ix.domain[supDom_(v.domain)]; how = 'same domain ' + supDom_(v.domain); }
+  if (!hit) supEmails_(v).some(function (e) { var d = e.split('@')[1]; if (ix.domain[d]) { hit = ix.domain[d]; how = 'email domain ' + d + ' matches a historical company'; } return hit; });
+  var n = supNorm_(v.name);
+  if (!hit && n && ix.name[n]) { hit = ix.name[n]; how = 'same company name'; }
+  if (hit) return { suppressed: true, status: hit.status, reason: 'Matches historical contact "' + hit.name + '" (' + how + ')', matchedTo: hit.id, match: 'exact', source: 'Historical contact screening', date: today, reviewer: '', history: [] };
+  var best = null;
+  if (n) ix.list.forEach(function (x) { if (!x.n) return; var sc = dice_(n, x.n), f1 = n.split(' ')[0], f2 = x.n.split(' ')[0]; if (f1.length > 3 && f1 === f2) sc = Math.max(sc, 0.7); if (sc >= 0.6 && (!best || sc > best.sc)) best = { sc: sc, ref: x.ref }; });
+  if (!best && v.contact && ix.person[supNorm_(v.contact)]) best = { sc: 0.6, ref: ix.person[supNorm_(v.contact)], person: true };
+  if (best) return { suppressed: true, status: 'STATUS UNKNOWN', review: true, reason: 'Possible match with historical contact "' + best.ref.name + '" (' + (best.person ? 'same contact person' : Math.round(best.sc * 100) + '% name similarity') + '): needs manual review before any contact', matchedTo: best.ref.id, match: 'uncertain', source: 'Historical contact screening', date: today, reviewer: '', history: [] };
+  return null;
+}
+/** Re-screens every non-historical record against the historical contacts. Never removes an existing suppression. */
+function screenAll_(uname) {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), ix = supIndex_(rows), n = 0, hist = 0;
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue;
+    var v = safeParse_(rows[i][1]); if (!v) continue;
+    if (isSupSource_(v)) { hist++; if (!v.suppression) { v.suppression = suppressionFor_(v, ix); st.getRange(i + 1, 2).setValue(JSON.stringify(v)); n++; } continue; }
+    if (v.suppression) continue;
+    var sp = suppressionFor_(v, ix);
+    if (sp) { v.suppression = sp; st.getRange(i + 1, 2).setValue(JSON.stringify(v)); n++; }
+  }
+  var cfg = { imported: hist > 0, historicalRecords: hist, screenedAt: new Date().toISOString(), by: uname };
+  setStore_('cfg:screening', cfg, uname);
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), uname, 'screen', 'historical contacts: ' + hist + ' · newly suppressed: ' + n]);
+  return { ok: true, historical: hist, newlySuppressed: n, cfg: cfg };
+}
+function setStore_(k, v, who) {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) if (rows[i][0] === k) { st.getRange(i + 1, 1, 1, 4).setValues([[k, JSON.stringify(v), who, Date.now()]]); return; }
+  st.appendRow([k, JSON.stringify(v), who, Date.now()]);
+}
+function suppressionDecision_(body, who, uname, suppress) {
+  if (who.role !== 'admin' && who.role !== 'max') return { ok: false, error: 'Only Max or an administrator can ' + (suppress ? 'change' : 'release') + ' a suppressed contact.' };
+  var reason = String(body.reason || '').trim().slice(0, 300);
+  if (reason.length < 5) return { ok: false, error: 'A reason is required.' };
+  if (suppress && SUP_STATUSES.indexOf(body.status) < 0) return { ok: false, error: 'Unknown status' };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), k = 'lead:' + body.id, row = 0, r = null;
+    for (var i = 1; i < rows.length; i++) if (rows[i][0] === k) { row = i + 1; r = safeParse_(rows[i][1]); break; }
+    if (!r) return { ok: false, error: 'Lead not found' };
+    var prev = r.suppression || { suppressed: false, history: [] }, now = new Date().toISOString();
+    if (!suppress && !prev.suppressed) return { ok: false, error: 'This record is not suppressed.' };
+    var h = (prev.history || []).concat([{ action: suppress ? 'suppress' : 'release', previousStatus: prev.status || '', status: suppress ? body.status : prev.status, by: uname, role: who.role, at: now, reason: reason }]);
+    r.suppression = { suppressed: !!suppress, status: suppress ? body.status : prev.status, reason: suppress ? reason : prev.reason, source: prev.source || 'Manual', date: prev.date || now.slice(0, 10), reviewer: uname, reviewedAt: now, releaseReason: suppress ? '' : reason, matchedTo: prev.matchedTo, match: prev.match, history: h };
+    st.getRange(row, 1, 1, 4).setValues([[k, JSON.stringify(r), uname, Date.now()]]);
+    sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', suppress ? 'suppress' : 'release suppression', k + ' · ' + (r.name || '') + ' · status: ' + (r.suppression.status || '') + ' · reason: ' + reason]);
+    return { ok: true, lead: r };
+  } finally { lock.releaseLock(); }
+}

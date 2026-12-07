@@ -1,0 +1,125 @@
+# Kaskade Hub: production acceptance report
+
+- **Production URL:** https://kaskade-hub.github.io/ (Pipeline is the default page)
+- **Frontend commit:** see the latest commit on `main` (this report was written at `8179155` plus this file)
+- **Backend:** Google Apps Script project "Kaskade Hub sync", web app deployment version 13, owned by the administrator's Google account. Scheduled triggers run the saved project code ("Head").
+- **Production data store:** private Google Sheet "Kaskade Hub — Team data", tabs `Store` (records), `Activity` (audit log), `Runs` (job log), `Inbound`.
+- **Test date:** 7 December 2026, about 13:00–13:25 Asia/Taipei.
+
+Status key:
+- **PASS:** run against production and passed.
+- **FAIL:** run and failed.
+- **PENDING VERIFICATION:** can't be proven yet.
+- **BLOCKED:** needs someone else.
+
+## 1. Demo removed from production
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Pipeline is the default landing page | PASS | Fresh browser opens `#pipe` |
+| Fictional records removed from production views and navigation | PASS | Production navigation shows only Pipeline, Applications, Questionnaires & sign-in, plus Max's contacts and Email settings for the administrator. Old demo routes redirect to Pipeline. No sample merchant names appear |
+| Demo isolated and cannot write to production | PASS | Demo only at `?demo=1`, labelled "DEMO ENVIRONMENT". Every backend call is blocked in demo mode. Test: 0 network calls to the backend |
+| Counters, lists, profiles and exports use production records only | PASS | All are computed from the private sheet's records. Demo arrays are filtered out unless `?demo=1` |
+| Honest empty state | PASS | "No production records yet… Nothing on this page is sample data" when signed out |
+| Settings page shows only production settings | PASS | Prototype cards (scoring weights, "pending inputs", "fictional" boundaries) are hidden in production. Only Email remains |
+
+## 2. Production data persistence (tested on the live backend)
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Discovery records saved to production | PASS | 513 lead records in the Store, every key and id unique (checked after the id repair below) |
+| Website research updates the correct record | PASS | e.g. Skycity Entertainment Group: "Website describes itself as…" labelled CREDIBLE INDICATION, URL https://skycity.co.nz/, date 2026-12-07 |
+| Evidence, source URLs and timestamps persist | PASS | As above. Registry records carry a Companies House URL and date |
+| Stage changes persist across logout and login | PASS | Test record moved by Gloria was read back by Max in a separate session, and the reverse |
+| Gloria's call notes persist | PASS | Notes and decision-maker read back by Max |
+| Max's approval persists | PASS | Read back by Gloria: stage Outreach Approved, approval Approved |
+| Audit log names the correct user and action | PASS | "Nae (admin) … new → Research Qualified", "Gloria (gloria) … → Gloria Validated", "Max (max) … → Outreach Approved", "Max (max) push cfg:exportlog" |
+| Excel export contains production records | PASS | "All leads" export: 513 rows × 29 columns. "Approved for outreach": the one approved test record |
+| Refreshing the page doesn't lose data | PASS | After clearing the browser copy and reloading, the Hub rebuilt all 513 records from the sheet |
+| Repeated discovery doesn't create duplicates | PASS | A second run added 0 records: it found 9 excluded and 7 duplicates and skipped them |
+| Test record isolated and removed | PASS | "ZZ ACCEPTANCE TEST - delete me" (id 9990000001) was retired by the administrator after testing, and no longer appears |
+
+### Defects found during production testing and fixed
+
+1. **Duplicate ids.** The first discovery code could give two different companies the same id. 193 Store rows shared ids. Fixed with a unique id generator. A one-off repair gave those 193 rows new keys, and nothing was deleted. Afterwards: 513 keys and 513 ids are all unique, and 512 company names are unique (the 2 "Test" applications Nae submitted earlier share a name).
+2. **Automatic stage changes credited to whoever was signed in.** When Max's session opened Pipeline, the Hub recorded 93+ automatic "Discovered → Potential Fit" changes under Max's name. Fixed: only the administrator's session now records automatic stage changes. The earlier audit rows remain, credited to Max.
+3. **Retired in-browser sweep still running.** The old browser-side search ran once from Max's session at about 13:18 and added 30 real companies (for example BETFRED LIMITED and WILLIAM HILL LIMITED, ids 9990000002–9990000031). Their audit rows say "Max", but nobody added them by hand. The sweep is now removed; the server jobs replace it. The 30 records are real public-source companies and were kept.
+4. **Lost first discovery run.** The first run saved leads only at the end, so an Apps Script time-out lost them. Leads are now saved first, and website research is a separate, resumable job.
+
+## 3. Background jobs
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Daily discovery trigger exists and is enabled | PASS (exists) | Triggers page: `dailyDiscovery`, time-based, Head |
+| Hourly website research trigger exists and is enabled | PASS (exists) | Triggers page: `hourlyResearch`, time-based, Head |
+| Daily discovery has run unattended | **PENDING VERIFICATION** | First scheduled run is about 6 AM. Earlier rows labelled "Daily schedule" (04:42 Taipei) were runs started from the editor, not the trigger. Runs are now labelled "Editor run" unless a trigger started them |
+| Hourly research has run unattended | See the addendum at the end | |
+| Correct spreadsheet and deployment | PASS | Script property SHEET_ID points to the production sheet. Triggers run the saved code |
+| Job logging | PASS | `Runs` tab: start time, trigger, source, status, found, added, excluded, duplicates, error, seconds |
+| A failing website doesn't stop the queue | PASS | Each site is marked before it's fetched and saved after. A failure (e.g. Allwyn Greece, HTTP 403) is recorded as UNKNOWN evidence and the batch continues |
+| Re-running is safe | PASS | Discovery de-duplicates by name and domain. Research skips records already attempted |
+| Quotas and runtime limits | PASS (by design) | Research stops at 240 s, under the 6-minute Apps Script limit. 8 sites an hour by schedule, at most 15 by hand. Searches are capped at 300 a day |
+| Manual fallback | PASS | "Run discovery now" and "Research next 10 websites" in Pipeline (Max or administrator) |
+
+**Known limitation:** Apps Script can't set a timeout on a single web request, so a very slow website can use a whole run. That's why research is about 8 sites an hour. At release, 6 of about 170 sites with a website had been researched, and the rest wait in the backlog.
+
+## 4. Security and access rotation
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Three new high-entropy codes (admin, Gloria, Max) | PASS | 64 hex characters each, made from two random UUIDs. Stored server-side only as SHA-256 hashes |
+| Codes not in frontend, commits, logs or reports | PASS | Written only to the private sheet tab "Access codes - delete after copying". The execution log only names that tab |
+| Old personal codes revoked | PASS | All three previous codes return "unauthorised" |
+| Legacy shared team code revoked | PASS | Returns "unauthorised". The backend no longer accepts any shared code |
+| Gloria can't use administrator functions | PASS | Blocked on the server: email settings, imports config, deleting, running discovery or research, approving outreach, recording Max's approval, editing Max's answers |
+| Max can run discovery and approve or reject | PASS | Approval saved. Discovery and research are allowed for the max role |
+| Max can't use administrator-only settings | PASS | `cfg:email` refused for max. He also can't change Gloria's outcome |
+| Signed-out visitors can't read records | PASS | `pull` without a code returns "unauthorised" |
+| Role checks can't be bypassed by calling the backend directly | PASS | All the checks above were made by calling the backend directly, not through the interface |
+| Data-changing operations validated on the server | PASS | Stage transitions, approvals, questionnaire opening, settings, deletes |
+| No private or confidential data in public files | PASS (string scan) | No keys, codes, sheet ID, pricing or Sumsub details in the repository |
+
+**Code delivery:** the new codes are in the private sheet tab **"Access codes - delete after copying"** in "Kaskade Hub — Team data", which only the administrator can open. Copy each code to its owner through a private channel, then delete the tab.
+
+## 5. Merchant workflow (isolated test record on production)
+
+| Step | Status |
+|---|---|
+| Open profile, see evidence, eligibility, score and confidence | PASS (browser test). Production test record seen in Max's queue |
+| Assign to Gloria | PASS |
+| Save Gloria's outcome | PASS |
+| Max reviews and approves | PASS |
+| Export the approved list | PASS |
+| Audit identities | PASS |
+| No automatic outreach | PASS. Nothing in the system sends to merchants. Questionnaire links are copied by hand, only after Max opens the questionnaire |
+| Unknown volume stays UNKNOWN; no "hot" lead without verified volume and validation | PASS. All 513 exported rows show volume_evidence UNKNOWN |
+
+## 6. Production labels
+
+| Requirement | Status |
+|---|---|
+| Separate counters: discovered, unique, websites researched, research backlog, research qualified, Gloria validated, Max approved, activated | PASS |
+| Current-stage counts for every stage, including Nurture, Rejected and Insufficient Information | PASS |
+| Last successful discovery, last successful research, background-job health, connector failures (24 h) | PASS. Shows "PENDING VERIFICATION" until a triggered run is logged |
+
+## Remaining limitations
+
+- **Unattended runs are not proven yet** (see section 3 and the addendum).
+- **Website research is slow** (about 8 sites an hour), so most records stay "Potential Fit" until researched.
+- **Companies House "gaming" results are noisy:** the search uses software-industry codes.
+- **Licences named on websites aren't checked** with the regulator.
+- **No merchant has a confirmed volume yet**, so there are no hot leads.
+
+## Action needed from Max
+
+1. Use only the new personal code that Nae sends you privately.
+2. Approve or edit the merchant questionnaire wording, then enter the reply-to email and privacy contact and approve it in Pipeline → Merchant questionnaire.
+3. Approve the scoring model (the 25/20/20/15/10/10 weights). Until then, scores stay labelled preliminary.
+4. Send his historical contact exports (CSV or Excel). No passwords.
+5. Confirm with compliance: the OFAC list, and whether merchants that aren't US-registered but serve US customers are acceptable.
+
+## Action needed from Gloria
+
+1. Sign in with her new personal code (Questionnaires & sign-in → Team sync).
+2. Work Pipeline → Research qualified (and Potential fit while research catches up): Start Gloria review, then record the call. Volume must be marked merchant-confirmed or source-verified, otherwise it stays UNKNOWN.
+3. Send validated merchants to Max.

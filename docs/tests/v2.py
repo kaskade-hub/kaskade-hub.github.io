@@ -45,7 +45,7 @@ async def m():
     ctx,pg,e=await mk('Max',C['Max']);errs+=e
     ws=await pg.inner_text('#pws');t('Max sees approval & commercial workspace with partner prospects','approval' in ws and 'Platform partner prospects (1' in ws or 'Platform partner prospects (' in ws,ws[:300])
     dash=await pg.inner_text('#pdash');t('dashboard: stages, eligibility, opportunity, E, partners charts',all(x in dash for x in ['Merchant pipeline stages','Eligibility','Payment opportunity class','Needs validation','Platform partners']),dash[:200])
-    pc=await pg.inner_text('#pcount');t('platform partners counted separately from merchants','Platform partner candidates (not merchants)' in pc)
+    pc=await pg.inner_text('#pcount');t('platform partners counted separately from merchants','Formal platform partner prospects (not merchants)' in pc)
     await pg.evaluate(f"lp({L['web']})");await pg.wait_for_timeout(500)
     await pg.click('#lpbody [data-wc]');await pg.wait_for_timeout(3000);print('AFTER',await pg.evaluate("document.getElementById('toast')?.textContent"),json.dumps(lead(L['web']).get('recovery')),[x for x in json.dumps(api(action='audit',key=C['Nae'])).split('], [') if str(L['web']) in x][-3:])
     lv=lead(L['web']);t('Max confirms website via UI → saved on server with history',lv.get('domain')=='v2webreview%d.co.uk'%B and lv['domainHistory'][0]['by']=='Max' and lv['recovery']['reason']=='checked company footer',json.dumps(lv)[:300])

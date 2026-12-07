@@ -239,3 +239,12 @@ The earlier figure of 93 automatic changes was a count taken partway through. Th
 | HOT | 0 |
 
 Only 61 merchants have been re-read for payment signals so far. The hourly job (30 sites a run) keeps working through the rest, so the A–D counts are expected to change. None of these classes is sales-qualified until Gloria validates the merchant.
+
+## Intelligence V2 + Kaskade visual system (7 Dec 2026)
+- Rollback: Store tab copied to "Store backup 2026-12-07-07-07" before deploy; previous code at commit ff7c24f / backend v18.
+- Backend v19 deployed (commit e4d1deb). Harness: test 36, test2 23, test3 13, test4 7, all passing.
+- Platform partner: needs developer docs, B2B wording or a stated merchant network. Platform words alone keep the record a merchant (tested). Partner stages from Partner Discussion onward are Max/admin only (tested on the server).
+- Website recovery: assigned only when the page shows the Companies House number (tested); a name-only match goes to the Website review queue and is not assigned (tested). Runs after each hourly research batch, 15 per run.
+- E sub-status: E1 research pending, E2 insufficient evidence, E3 manual investigation.
+- Visual: deep navy base, teal only for actions and positive statuses, official Kaskade logo, Geist font, tabular numerals. Renamed Kaskade Merchant Intelligence.
+- NOT YET VERIFIED: the first unattended recovery run on production. The full browser e2e suite did not finish in this session (it hung on the harness server); a demo page load showed no JS errors.

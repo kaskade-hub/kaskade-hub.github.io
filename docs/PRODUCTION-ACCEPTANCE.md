@@ -2,7 +2,7 @@
 
 - **Production URL:** https://kaskade-hub.github.io/ (Pipeline is the default page)
 - **Frontend commit:** see the latest commit on `main` (this report was written at `8179155` plus this file)
-- **Backend:** Google Apps Script project "Kaskade Hub sync", web app deployment version 14, owned by the administrator's Google account. Scheduled triggers run the saved project code ("Head").
+- **Backend:** Google Apps Script project "Kaskade Hub sync", web app deployment version 16, owned by the administrator's Google account. Scheduled triggers run the saved project code ("Head").
 - **Production data store:** private Google Sheet "Kaskade Hub — Team data", tabs `Store` (records), `Activity` (audit log), `Runs` (job log), `Inbound`.
 - **Test date:** 7 December 2026, about 13:00–13:25 Asia/Taipei.
 
@@ -130,3 +130,74 @@ Status key:
 - **Daily discovery: PENDING VERIFICATION.** It has not fired yet; the first scheduled run is about 6 AM. Fallback until then: "Run discovery now" in Pipeline.
 - **Timestamps:** Runs log rows written before version 14 show times shifted by the sheet's time-zone setting (for example, the 13:35 run is listed as 21:35Z the previous day). From version 14 the log stores exact timestamps.
 - **Browser clean-up:** the test sessions' stored codes and sign-in were removed from the browser used for testing.
+
+## Patch: audit trail and research efficiency (7 Dec 2026, 14:00–14:15 Taipei, backend version 16)
+
+### 1. Correcting who did what in the audit log
+
+Nothing was deleted or rewritten. The original actor stays in column B of `Activity`. The correction goes in new columns E–G (`corrected_actor`, `correction_time`, `correction_reason`), and each correction run adds a summary row (action `audit-correction`).
+
+| Correction | Rows | Status |
+|---|---|---|
+| Automatic stage changes, relabelled **SYSTEM / AUTOMATED PROCESS** | 287 stage rows + 3 save rows = 290 | PASS |
+| Rows from the retired in-browser search, relabelled **LEGACY CLIENT-SIDE DISCOVERY / ACTOR UNVERIFIED** | 30 stage rows + 4 save rows (one is the `cfg:sweep` marker) | PASS |
+| Lead records created by that search: given a `provenance` note; ids, dates and source data kept | 31 records | PASS |
+| Acceptance-test actions made under the Max and Gloria test logins, relabelled **ACCEPTANCE TEST / ADMINISTRATOR TEST SESSION** | 17 rows | PASS |
+| Max or Gloria rows still credited to them | 0. Neither has performed any action yet | PASS |
+| New automatic stage changes logged as SYSTEM, not as the signed-in person | Server labels them "SYSTEM / AUTOMATED PROCESS (sent from …'s session)" | PASS (backend test) |
+
+The earlier figure of 93 automatic changes was a count taken partway through. The full count across all of Max's test sessions was 287.
+
+### 2. Website research throughput
+
+**Cause:**
+- Apps Script can't set a timeout on a single web request, and sites were fetched one after another, so one slow site held up the whole run.
+- The robots.txt check doubled the requests per site.
+- A hung site could leave a run stuck until Apps Script's 6-minute limit.
+
+**Changes:**
+- Sites are fetched in batches with `fetchAll`. At most `RESEARCH_BATCH` sites are fetched at once (default 5), one request per site.
+- Each run stops starting new batches after `RESEARCH_BUDGET_S` seconds (default 150) and handles at most `RESEARCH_PER_RUN` sites (default 30). All three are Script properties.
+- Each site gets a separate outcome:
+  - `evidence`
+  - `no-evidence` (reachable, nothing relevant)
+  - `blocked` (robots.txt, 401/403 or a bot check, never bypassed)
+  - `unreachable` (DNS failure, 404/410, or 3 failed tries)
+  - `temp-fail` (429/5xx/timeout, retried after 1 h, 4 h, then 24 h)
+- Reachable sites are re-checked after `RECHECK_DAYS` (default 30). If the page hasn't changed (same hash), only the last-checked date is updated.
+- Website evidence is replaced, never stacked. It stays on the same record id.
+- Tier A (iGaming and Forex) records go first. Only valid official-site domains are fetched.
+- **Note:** there is still no per-request timeout, because Apps Script doesn't offer one. The time budget limits the damage instead.
+
+**Production result:** one run researched **30 sites in 40 seconds**. Before, it was about 8 an hour, and one run spent 360 seconds on a single site. The breakdown: 17 with evidence, 3 with no evidence, 4 blocked, 5 unreachable, 1 to retry. Across all records now: 32 evidence, 5 no evidence, 8 blocked, 7 unreachable, 3 waiting to retry, 6 from the earlier version.
+
+**Quota note:** a consumer Google account allows about 90 minutes a day of trigger runtime. Hourly runs of at most about 2.5 minutes stay inside that.
+
+### 3. Discovery quality: categories
+
+- **Companies House "gaming"** now searches only SIC 58210 (games publishing). It no longer includes 62012 (general software).
+- **Every lead now has** `category`, `categoryConfidence` and `categoryBasis`.
+  - The category comes from SIC codes, Wikidata industry, or website evidence.
+  - A gambling licence named on the website upgrades a record to "Gaming operator" with High confidence.
+  - Platform or white-label terms on the website mark it "Software vendor".
+- **An industry code never makes a software company a gaming merchant.** "General IT / software" scores 0 for industry fit.
+- **Categories can be reviewed:** Gloria or the administrator can confirm or change one in the merchant profile. The review is saved with who and when.
+- **Production backfill** of 512 leads:
+  - Gaming operator: 196
+  - Forex / securities dealer: 111
+  - Game developer / publisher: 81
+  - General IT / software: 97
+  - Esports: 17
+  - Software vendor: 6
+  - Other / unclear: 4
+- The 97 general-software companies were kept, but they're no longer treated as gaming merchants.
+
+### 4. Daily discovery job
+
+**PENDING VERIFICATION.** The `dailyDiscovery` trigger exists, but at the time of this patch it hasn't fired. Its "last run" is empty. The check to run after it fires is: the trigger executed, records were saved, the Runs log shows a completed run labelled "Daily schedule", duplicates were detected, and any failures were logged. This section will be updated only after that has really happened.
+
+### Tests for this patch
+
+- **Backend:** 23 new tests run against an in-memory copy of the sheet, all passing. They cover the research outcomes, the retry schedule, caching of unchanged pages, Tier A first, categories by SIC code, website upgrades, audit relabelling (including that Max's real actions aren't relabelled and that running it twice changes nothing), and SYSTEM labelling for new automatic changes.
+- **Existing suites:** 36 backend checks, 24 browser end-to-end checks and 9 production-isolation checks still pass.
+- **On production:** the audit correction, category backfill and a 30-site research run, with results as above.

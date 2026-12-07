@@ -576,17 +576,25 @@ function runDiscovery_(trigger) {
     if (!res) summary.failures.push(src + '/' + preset + ': ' + err);
     runs.appendRow([new Date(), trigger, src === 'ch' ? 'UK Companies House' : 'Wikidata', preset, res ? 'OK' : (/NOT CONNECTED/.test(err) ? 'NOT CONNECTED' : 'FAILED'), (res || []).length, added, excl, dup, err, Math.round((Date.now() - t0) / 1000)]);
   });
-  // Website research for the newest leads with a domain (polite, capped)
-  var checked = 0;
-  newLeads.filter(function (r) { return r.domain; }).slice(0, 15).forEach(function (r) {
-    try { var w = site_(r.domain)[0]; applySite_(r, w); checked++; } catch (e) { r.evidence.push({ field: 'website', claim: 'Website check failed: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); }
-  });
+  // Save new leads first, so a slow website never loses the results
+  var startRow = 0;
   if (newLeads.length) {
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      var now = Date.now();
-      store.getRange(store.getLastRow() + 1, 1, newLeads.length, 4).setValues(newLeads.map(function (r) { return ['lead:' + r.id, JSON.stringify(r), trigger, now]; }));
+      startRow = store.getLastRow() + 1;
+      store.getRange(startRow, 1, newLeads.length, 4).setValues(newLeads.map(function (r) { return ['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]; }));
     } finally { lock.releaseLock(); }
+  }
+  // Website research: Tier A first, polite, stops before Apps Script's time limit
+  var checked = 0, t0 = Date.now();
+  var order = newLeads.map(function (r, i) { return i; }).filter(function (i) { return newLeads[i].domain; })
+    .sort(function (a, b) { var A = /igaming|forex/.test(newLeads[a].preset) ? 0 : 1, B = /igaming|forex/.test(newLeads[b].preset) ? 0 : 1; return A - B; }).slice(0, 25);
+  for (var oi = 0; oi < order.length; oi++) {
+    if (Date.now() - t0 > 150000) break;
+    var r = newLeads[order[oi]];
+    try { applySite_(r, site_(r.domain)[0]); } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); }
+    store.getRange(startRow + order[oi], 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
+    checked++;
   }
   runs.appendRow([new Date(), trigger, 'Website research', '', 'OK', checked, 0, 0, 0, '', 0]);
   sheet_('Activity', ACTIVITY).appendRow([new Date(), trigger, 'discovery', summary.added + ' added, ' + summary.excluded + ' excluded, ' + summary.duplicates + ' duplicates, ' + checked + ' websites checked' + (summary.failures.length ? '; failures: ' + summary.failures.join('; ') : '')]);

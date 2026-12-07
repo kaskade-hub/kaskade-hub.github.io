@@ -534,7 +534,7 @@ function researchBatch_(trigger, n) {
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]);
-    if (!v || !v.domain || v.lastResearched || v.file !== 'Live search') continue;
+    if (!v || !v.domain || v.lastResearched || v.researchAttempt || v.file !== 'Live search') continue;
     todo.push({ row: i + 1, v: v, pri: /igaming|forex/.test(v.preset || '') ? 0 : 1 });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });
@@ -542,7 +542,9 @@ function researchBatch_(trigger, n) {
   for (var k = 0; k < todo.length && done + failed < n; k++) {
     if (Date.now() - t0 > 240000) break;
     var r = todo[k].v; r.evidence = r.evidence || [];
-    try { applySite_(r, site_(r.domain)[0]); done++; } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); failed++; }
+    r.researchAttempt = today; // marked first, so a site that hangs can't block the next run
+    store.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
+    try { applySite_(r, site_(r.domain)[0]); done++; } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed or timed out: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); failed++; }
     store.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
   }
   sheet_('Runs', RUNS).appendRow([new Date(), trigger, 'Website research', '', failed && !done ? 'FAILED' : 'OK', done + failed, done, 0, 0, failed ? failed + ' site(s) unreachable or blocked' : '', Math.round((Date.now() - t0) / 1000)]);

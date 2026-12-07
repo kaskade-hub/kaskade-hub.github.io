@@ -560,7 +560,7 @@ body.exec{font-size:16px}
 <div id="pcount" class="pgrid"></div>
 <div class="card" style="margin:14px 0"><div class="ch"><h3>Discovery · Mode A (public sources)</h3><span class="mut" style="font-size:12px" id="pconn"></span></div>
 <p class="mut" style="margin:0 0 10px;font-size:13px">Searches Wikidata and UK Companies House for iGaming, Forex and gaming companies, drops US, OFAC, competitor and duplicate records on the server, then reads each new company's homepage once for evidence. Nothing contacts a merchant.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="pdisc">Run discovery now</button><span class="mut" id="pdiscst" style="font-size:13px"></span></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="pdisc">Run discovery now</button><button class="btn sec" id="pres">Research next 10 websites</button><span class="mut" id="pdiscst" style="font-size:13px"></span></div>
 <div id="pruns" style="margin-top:10px;overflow:auto"></div></div>
 <div class="card" style="margin-bottom:14px"><div class="ch"><h3>Leads</h3><input id="pq" placeholder="Filter by name, country or domain" style="max-width:260px"></div>
 <div class="gtabs" id="ptabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px"></div><div id="plist" style="overflow:auto"></div></div>
@@ -1919,6 +1919,9 @@ $('hfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await h
 $('hreview').onclick=e=>{const b=e.target.closest('[data-hv]');if(!b)return;const p=PREV[+b.dataset.i];if(b.dataset.hv==="same"){const x=recs().find(r=>r.id===p.match);if(x){x.sources=x.sources||[];x.sources.push(...p.rec.sources);if(p.rec.historical)x.historical=true;if(p.rec.listType!=="historical"&&!x.listType)x.listType=p.rec.listType;pPersist(x);}}else{LEADS.push(p.rec);pPersist(p.rec);}PREV.splice(+b.dataset.i,1);pSaveMeta();syQueue('cfg:review',PREV);hist();};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-pt]');if(b){PTAB=b.dataset.pt;pTabs();pList();}};
 $('pq').oninput=pList;$('pdisc').onclick=pDiscover;
+$('pres').onclick=async()=>{if(!SY.on){toast("Connect Team sync first.");return;}const b=$('pres');b.disabled=true;$('pdiscst').textContent="Reading company websites on the server…";
+ try{const j=await syCall({action:"research_next",n:10});if(!j.ok)throw new Error(j.error);$('pdiscst').textContent=`${j.researched} websites researched, ${j.failed} unreachable or blocked, ${j.remaining} still waiting (the hourly job keeps going).`;await syPull(true);PRUNS=null;}
+ catch(e){$('pdiscst').textContent=/unknown action/.test(e.message)?"NOT CONNECTED: backend update needed.":e.message;}finally{b.disabled=false;pipe();}};
 $('plist').onclick=e=>{const t=e.target.closest('[data-lp]');if(t)lp(+t.dataset.lp);};
 $('plist').onkeydown=e=>{const t=e.target.closest('[data-lp]');if(t&&e.key==="Enter")lp(+t.dataset.lp);};
 $('pexp').onclick=e=>{const b=e.target.closest('[data-px]');if(b)pExport(+b.dataset.px);};

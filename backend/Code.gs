@@ -73,6 +73,7 @@ function doPost(e) {
     case 'discover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start discovery.' });
       return out_(runDiscovery_('Manual · ' + uname));
+    case 'research_next': return out_(researchBatch_('Manual · ' + uname, Math.min(15, Number(body.n) || 10)));
     case 'audit': return out_({ ok: true, rows: lastRows_('Activity', 100) });
     default: return out_({ ok: false, error: 'unknown action' });
   }
@@ -514,16 +515,38 @@ function connectors_() {
     wikidata: { status: 'CONNECTED', note: 'Public, no key needed' },
     ch: { status: p.getProperty('CH_KEY') ? 'CONNECTED' : 'NOT CONNECTED', note: p.getProperty('CH_KEY') ? 'Key set' : 'Add CH_KEY in Script properties' },
     website: { status: 'CONNECTED', note: 'Homepage read once; robots.txt respected' },
-    schedule: { status: trig ? 'SCHEDULED DAILY' : 'NOT SCHEDULED', note: trig ? 'Runs about 6 AM script time' : 'Run installDailyTrigger once from the editor' }
+    schedule: { status: trig ? 'SCHEDULED DAILY' : 'NOT SCHEDULED', note: trig ? 'Discovery about 6 AM; website research hourly' : 'Run installDailyTrigger once from the editor' }
   };
 }
 function norm_(s) { return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|llc|inc|plc|gmbh|s\.?a\.?|b\.?v\.?|corp(oration)?|holdings?|group|co)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); }
 function dom_(s) { return String(s || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#\s]/)[0]; }
 function dailyDiscovery() { runDiscovery_('Daily schedule'); }
 function installDailyTrigger() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyDiscovery') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyDiscovery' || t.getHandlerFunction() === 'hourlyResearch') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dailyDiscovery').timeBased().everyDays(1).atHour(6).create();
-  Logger.log('Daily discovery scheduled.');
+  ScriptApp.newTrigger('hourlyResearch').timeBased().everyHours(1).create();
+  Logger.log('Daily discovery and hourly website research scheduled.');
+}
+function hourlyResearch() { researchBatch_('Hourly research', 8); }
+/** Reads the homepages of leads not yet researched (Tier A first). Each lead is saved as soon as it's done. */
+function researchBatch_(trigger, n) {
+  var store = sheet_('Store', STORE), rows = store.getDataRange().getValues(), todo = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue;
+    var v = safeParse_(rows[i][1]);
+    if (!v || !v.domain || v.lastResearched || v.file !== 'Live search') continue;
+    todo.push({ row: i + 1, v: v, pri: /igaming|forex/.test(v.preset || '') ? 0 : 1 });
+  }
+  todo.sort(function (a, b) { return a.pri - b.pri; });
+  var t0 = Date.now(), done = 0, failed = 0, today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  for (var k = 0; k < todo.length && done + failed < n; k++) {
+    if (Date.now() - t0 > 240000) break;
+    var r = todo[k].v; r.evidence = r.evidence || [];
+    try { applySite_(r, site_(r.domain)[0]); done++; } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); failed++; }
+    store.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
+  }
+  sheet_('Runs', RUNS).appendRow([new Date(), trigger, 'Website research', '', failed && !done ? 'FAILED' : 'OK', done + failed, done, 0, 0, failed ? failed + ' site(s) unreachable or blocked' : '', Math.round((Date.now() - t0) / 1000)]);
+  return { ok: true, researched: done, failed: failed, remaining: Math.max(0, todo.length - done - failed) };
 }
 function runDiscovery_(trigger) {
   var props = PropertiesService.getScriptProperties();
@@ -587,19 +610,7 @@ function runDiscovery_(trigger) {
     } finally { lock.releaseLock(); }
   }
   Logger.log('Saved new leads');
-  // Website research: Tier A first, polite, stops before Apps Script's time limit
-  var checked = 0, t0 = Date.now();
-  var order = newLeads.map(function (r, i) { return i; }).filter(function (i) { return newLeads[i].domain; })
-    .sort(function (a, b) { var A = /igaming|forex/.test(newLeads[a].preset) ? 0 : 1, B = /igaming|forex/.test(newLeads[b].preset) ? 0 : 1; return A - B; }).slice(0, 25);
-  for (var oi = 0; oi < order.length; oi++) {
-    if (Date.now() - t0 > 150000) break;
-    var r = newLeads[order[oi]];
-    Logger.log('Website ' + (oi + 1) + ': ' + r.domain);
-    try { applySite_(r, site_(r.domain)[0]); } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); }
-    store.getRange(startRow + order[oi], 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
-    checked++;
-  }
-  runs.appendRow([new Date(), trigger, 'Website research', '', 'OK', checked, 0, 0, 0, '', 0]);
+  var rb = researchBatch_(trigger + ' · research', 10), checked = rb.researched;
   sheet_('Activity', ACTIVITY).appendRow([new Date(), trigger, 'discovery', summary.added + ' added, ' + summary.excluded + ' excluded, ' + summary.duplicates + ' duplicates, ' + checked + ' websites checked' + (summary.failures.length ? '; failures: ' + summary.failures.join('; ') : '')]);
   summary.checked = checked;
   return summary;

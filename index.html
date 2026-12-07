@@ -531,7 +531,7 @@ body.exec{font-size:16px}
 </div>
 </section>
 <section class="view" id="v-setup">
-<div class="head"><div><span class="demo">Stays on this device · nothing is uploaded</span><h1>Discovery questionnaires</h1><p>From the Merchant Acquisition Discovery Pack. Answers configure the Hub the moment they're typed. Unknown answers can be ticked "to confirm" instead of guessed.</p></div>
+<div class="head"><div><span class="demo" id="setupbadge">Saved to the private team sheet when signed in</span><h1>Discovery questionnaires</h1><p>From the Merchant Acquisition Discovery Pack. Answers configure the Hub the moment they're typed. Unknown answers can be ticked "to confirm" instead of guessed.</p></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" id="qexp">Download answers</button><label class="btn sec" style="display:inline-flex;align-items:center;cursor:pointer">Load answers file<input type="file" id="qimp" accept=".json,application/json" hidden></label></div></div>
 <div class="card" id="sycard" style="margin-bottom:14px"><div class="ch"><h3>Team sync · private Google Sheet</h3><span class="systat utag">Not connected</span></div>
 <p class="mut" style="margin:0;font-size:14px">Connect once and Max, Nae and Gloria see each other's answers, validations and imported leads within seconds. The data lives in Nae's private Google Sheet, not on this public page.</p>
@@ -613,25 +613,22 @@ body.exec{font-size:16px}
 <div class="pal qm" id="qm" hidden><div class="palbox qbox" role="dialog" aria-modal="true" aria-labelledby="qmt"><div class="qhd"><div><h2 id="qmt" style="font-size:22px"></h2><p class="mut" id="qms" style="margin:4px 0 0;font-size:14px"></p></div><button class="cbtn" id="qmx" aria-label="Close form"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="qbody" id="qmb"></div><div class="qft"><span id="qmp" style="font-size:13px" class="mut"></span><span class="msg" id="qmsg"></span><button class="btn" id="qmdone">Save and close</button></div></div></div>
 <div class="pal" id="guide" hidden><div class="palbox gd" role="dialog" aria-modal="true" aria-label="How to use the Hub"><button class="gx" id="gdx" aria-label="Close">×</button>
 <h2>How to use the Hub</h2><p class="mut" style="margin:0">Quick guide. Click any link to jump there. Press Esc to close.</p>
-<div class="gtabs"><button data-gt="max" aria-pressed="true">For Max (Simple view)</button><button data-gt="team" aria-pressed="false">For Nae &amp; Gloria (full tools)</button><button data-gt="key" aria-pressed="false">Icons &amp; labels</button></div>
+<div class="gtabs"><button data-gt="max" aria-pressed="true">For Max</button><button data-gt="team" aria-pressed="false">For Gloria &amp; Nae</button><button data-gt="key" aria-pressed="false">Icons &amp; labels</button></div>
 <div data-gp="max"><ol>
-<li><b>1. Start on Home</b>See what needs your decision, the next three merchants to call, and this week's numbers. <a href="#exec">Open Home</a></li>
-<li><b>2. Check the Call list</b>Merchants ranked by your rules: countries, $100k floor, iGaming and Forex first. Each shows why it's on the list. <a href="#calls">Open Call list</a></li>
-<li><b>3. Decide</b>Merchants Gloria marked "Ready for Max's review" appear under "Needs your decision" on Home. Approve or pass.</li>
-<li><b>4. Read a Briefing</b>One page per merchant: who they are, how they pay, fit with Kaskade, and open questions. <a href="#briefs">Open Briefings</a></li>
-<li><b>5. Review Applications</b>Merchants who applied on the website. Invite them to a call or mark "Not a fit". <a href="#inbound">Open Applications</a></li>
-<li><b>6. Answer your Questionnaire</b>Your answers set the rules the whole Hub uses. Unanswered items are shown in the weekly summary. <a href="#setup">Open Questionnaire</a></li>
-<li><b>7. Search anything</b>Press <b style="display:inline">/</b> or the magnifier to find a merchant or page fast.</li></ol></div>
+<li><b>1. Sign in once per device</b>Questionnaires &amp; sign-in → Team sync. Paste the web app URL and your personal access code. <a href="#setup">Open</a></li>
+<li><b>2. Open Pipeline</b>The home page. Real records only, with counts by stage and the health of the background jobs. <a href="#pipe">Open Pipeline</a></li>
+<li><b>3. Review your queue</b>Pipeline → Max approval. Open a merchant to see evidence, eligibility, the preliminary score and Gloria's call notes.</li>
+<li><b>4. Approve or reject</b>Approve outreach, or reject with a reason. Add private commercial notes. Nothing is sent to the merchant automatically.</li>
+<li><b>5. Track progress</b>On approved merchants: Contacted, Interested, Sales Qualified, Activated or Nurture.</li>
+<li><b>6. Export to Excel</b>Pipeline → Excel exports. Seven ready-made files with the same 29 columns.</li>
+<li><b>7. Open the merchant questionnaire</b>When you're happy with it: Pipeline → Merchant questionnaire → add reply-to and privacy contact → approve.</li></ol></div>
 <div data-gp="team" hidden><ol>
-<li><b>1. Connect Team sync (once)</b>Questionnaire → Team sync. Paste the URL and team code, add your name. Everything then syncs every 15 seconds. <a href="#setup">Open</a></li>
-<li><b>2. Find new merchants</b>Discovery Engine → "Find new merchants · live, free sources". Pick iGaming or Forex, a source, then Run search. New companies drop into <i>Leads found by live search</i> automatically, and a full sweep runs once a day by itself. US, OFAC and competitor companies are left out. Start with <i>Strong matches</i> (score 70+): send the <i>Pre-call link</i> so the merchant fills in the questionnaire, then <i>Send to Gloria</i>. Mark the rest <i>Not a fit</i>. <a href="#dsearch">Open Discovery</a></li>
-<li><b>3. Bring in your own lists</b>Import a CSV, Excel or JSON file of leads; duplicates are skipped. <a href="#import">Open Import</a></li>
-<li><b>4. Check inbound applications</b>New website applications land here within 15 seconds. <a href="#inbound">Open Inbound</a></li>
-<li><b>5. Research a merchant</b>On a merchant card: <i>Check website</i> (payments, crypto, licences), then <i>Intelligence profile</i> for evidence and score.</li>
-<li><b>6. Gloria: run the discovery call</b>Call list → pick a merchant → follow the call kit. Answers update the Fit check and score live. Set outcome to "Ready for Max's review" to send it to Max. <a href="#calls">Open Call list</a></li>
-<li><b>7. Score and hand off</b>Qualification shows Tier A/B/C. Promote approved merchants to the Strategic CRM (needs a second click to confirm). <a href="#qualify">Open Scoring</a></li>
-<li><b>8. Send Max the weekly summary</b>Call list → <i>Copy weekly summary for Max</i>, paste in Telegram or email.</li>
-<li><b>9. Settings</b>Email auto-reply and team alerts: Settings → Email. Sources and limits: Sources page. <a href="#settings">Open Settings</a></li></ol></div>
+<li><b>1. Sign in</b>Questionnaires &amp; sign-in → Team sync, with your own access code. <a href="#setup">Open</a></li>
+<li><b>2. Discovery runs by itself</b>Every day at about 6 AM, plus website research every hour. Pipeline shows when they last ran. Max or Nae can also press <i>Run discovery now</i> or <i>Research next 10 websites</i>.</li>
+<li><b>3. Gloria: work the queue</b>Pipeline → Research qualified. Open a merchant, press <i>Start Gloria review</i>, make the call, and fill in volume (and whether it was confirmed), decision-maker, payment need and outcome. <i>Validated</i> then <i>Send to Max</i>.</li>
+<li><b>4. Unknown stays unknown</b>A merchant isn't a hot lead until the volume is confirmed. Unknown evidence scores zero.</li>
+<li><b>5. Nae: import Max's files</b>Max's contacts page. Upload CSV or Excel, match the columns, review possible duplicates. <a href="#hist">Open</a></li>
+<li><b>6. Applications</b>Merchants who filled in the questionnaire (only after Max opens it). <a href="#inbound">Open</a></li></ol></div>
 <div data-gp="key" hidden><div class="key">
 <b>?</b><span>This guide</span><b>🔍</b><span>Search the Hub (shortcut: /)</span><b>☰</b><span>Show or hide menu labels</span><b>ⓘ</b><span>Show or hide explanations on each page</span><b>🔧</b><span>Operator tools: switch between Simple view and full tools</span>
 <b>Tier A / B / C</b><span>Fit score: A is 75+, B is 55–74, C below 55</span><b>Insufficient info</b><span>Less than 60% of the score is backed by evidence yet</span>
@@ -641,6 +638,7 @@ body.exec{font-size:16px}
 <div class="scrim" id="scrim" hidden></div>
 
 <script>{
+const DEMO=(()=>{try{const q=new URLSearchParams(location.search).get("demo");if(q==="1")sessionStorage.setItem("kx-demo","1");if(q==="0")sessionStorage.removeItem("kx-demo");return sessionStorage.getItem("kx-demo")==="1";}catch(e){return false;}})();document.documentElement.classList.toggle("demo-mode",DEMO);
 const ICON={pipe:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',hist:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
 intel:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',strategic:'<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/>',
 lab:'<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
@@ -922,7 +920,7 @@ const dqual=c=>{if(c.gate==="fail")return{pts:N,cov:0,t:"Disqualified"};let pts=
 const dTier=(t,long)=>t==="Insufficient"?'<span class="tier tC">Insufficient info</span>':t==="Disqualified"?'<span class="tier tDQ">Disqualified</span>':tierB(t)+(long?` <span class="mut" style="font-size:12px;white-space:nowrap">${TL[t]}</span>`:"");
 const KT=k=>`<span class="dtag d${k}">${{F:"Verified fact",I:"Inference",H:"Hypothesis",U:"Unknown"}[k]}</span>`;
 const SLAB={new:"New",saved:"Research queue",ai:"AI queue",researched:"Researched",promoted:"In Strategic CRM",merged:"Merged"};
-const liveDC=()=>DC.filter(c=>c.status!=="merged"&&!c.dismissed);
+const liveDC=()=>DC.filter(c=>c.status!=="merged"&&!c.dismissed&&(DEMO||c.imported));
 const byId=id=>DC.find(x=>x.id===id);
 const sigsOf=id=>DSIG.filter(s=>s[1]===id);
 const hasExp=c=>sigsOf(c.id).some(s=>s[2]==="International expansion"||s[2]==="New market launch");
@@ -1318,8 +1316,9 @@ const readyBrief=()=>liveDC().filter(c=>!c.brief&&c.gate==="pass"&&["A","B"].inc
 function navCounts(){return{find:liveDC().filter(c=>c.status==="new").length,research:liveDC().filter(c=>c.status==="saved"||c.status==="ai").length,score:liveDC().filter(c=>dqual(c).t==="Insufficient").length,briefs:readyBrief().length,handoff:M.filter(m=>m.st===3&&!m.approved&&m.tier==="A").length,people:liveDC().filter(c=>["A","B"].includes(dqual(c).t)&&!(DMK[c.id]||[]).some(d=>d.name)).length};}
 const XNAV=[["pipe","Pipeline","pipe"],["calls","Call list","calls"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["applications","Applications","inbound"],["setup","Questionnaire","setup"],["ask","Search","search"]];
 const isExec=()=>document.body.classList.contains("exec");
-function renderNav(g){if(isExec()&&g==="find"&&document.querySelector(".view.on")?.id==="v-inbound")g="applications";const n=isExec()?{applications:liveDC().filter(c=>c.lead?.inbound&&c.status==="new").length}:navCounts();$('nav').innerHTML=(isExec()?XNAV:NAV).map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
-function renderSub(g,v){const S=isExec()?null:SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
+function navList(){if(DEMO)return isExec()?XNAV:NAV;const adm=!SY.on||(SY.role||'admin')==='admin';return[["pipe","Pipeline","pipe"],["applications","Applications","inbound"],["setup","Questionnaires & sign-in","setup"],...(adm?[["hist","Max's contacts","hist"],["gear","Email settings","settings"]]:[])];}
+function renderNav(g){if(isExec()&&g==="find"&&document.querySelector(".view.on")?.id==="v-inbound")g="applications";const n=isExec()?{applications:liveDC().filter(c=>c.lead?.inbound&&c.status==="new").length}:navCounts();$('nav').innerHTML=navList().map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
+function renderSub(g,v){const S=isExec()||!DEMO?null:SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
 const TI={verify:'<path d="M5 12.5 10 17l9-10"/>',ai:ICON.airesearch,brief:ICON.briefs,dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',follow:'<path d="M4 12h12M12 6l6 6-6 6"/>',person:ICON.people};
 function todayItems(){const T=[];
  M.filter(m=>m.st===3&&m.tier==="A"&&!m.approved&&!m.dnc&&!(m.exMkt||[]).length).forEach(m=>T.push(["verify",`Approve outreach for ${m.n}`,"Verified Tier A, draft waiting","#m"+m.i,"Review"]));
@@ -1537,11 +1536,11 @@ let SY={url:"",code:"",who:"",on:false,since:0};try{Object.assign(SY,JSON.parse(
 const sySave=()=>{try{localStorage.setItem('kx-sync',JSON.stringify(SY));}catch(e){}};
 const syQ=new Map();let syT=null,syTimer=null,syBusy=false;
 function syStatus(t,bad){document.querySelectorAll('.systat').forEach(el=>{el.textContent=t;el.className="systat "+(bad?"utag":SY.on?"vtag":"utag");if(bad)el.style.color="var(--amb)";else el.style.color="";});}
-async function syCall(body,retry=1){let r;try{r=await fetch(SY.url,{method:"POST",body:JSON.stringify({...body,key:SY.code}),redirect:"follow"});}catch(e){if(retry){await new Promise(z=>setTimeout(z,1500));return syCall(body,retry-1);}throw new Error("Couldn't reach the team backend. Check your connection and try again.");}const j=await r.json();if(!j.ok)throw new Error(j.error==="unauthorised"?"The access code isn't right.":(j.error||"Sync error"));return j;}
-function syQueue(k,v){if(!SY.on)return;syQ.set(k,v??null);clearTimeout(syT);syT=setTimeout(syFlush,700);syStatus("Saving…");}
+async function syCall(body,retry=1){if(DEMO)throw new Error("Demo environment: not connected to production.");let r;try{r=await fetch(SY.url,{method:"POST",body:JSON.stringify({...body,key:SY.code}),redirect:"follow"});}catch(e){if(retry){await new Promise(z=>setTimeout(z,1500));return syCall(body,retry-1);}throw new Error("Couldn't reach the team backend. Check your connection and try again.");}const j=await r.json();if(!j.ok)throw new Error(j.error==="unauthorised"?"The access code isn't right.":(j.error||"Sync error"));return j;}
+function syQueue(k,v){if(!SY.on||DEMO)return;syQ.set(k,v??null);clearTimeout(syT);syT=setTimeout(syFlush,700);syStatus("Saving…");}
 async function syFlush(){if(!syQ.size)return;const items=[...syQ].map(([k,v])=>({k,v}));syQ.clear();try{const j=await syCall({action:"push",user:SY.who||"Unknown",items});syStatus("Synced");if(j.rejected&&j.rejected.length)toast("Not saved: "+j.rejected.join("; "));}catch(e){items.forEach(i=>{if(!syQ.has(i.k))syQ.set(i.k,i.v);});syStatus("Offline · will retry",1);clearTimeout(syT);syT=setTimeout(syFlush,10000);}}
 function syMerge(items){let changed=false;const by=new Set();
- items.forEach(({k,v,by:u})=>{const p=String(k).split(":");
+ items.forEach(({k,v,by:u})=>{if(String(k).startsWith('deleted:lead:')){const id=+String(k).split(':')[2];const i=LEADS.findIndex(r=>r.id===id);if(i>=0){LEADS.splice(i,1);leadsSave();const j=DC.findIndex(c=>c.id===id);if(j>=0)DC.splice(j,1);changed=true;}return;}const p=String(k).split(":");
   if(p[0]==="q"){const[,form,scope,qid]=p;if(!QA[form]||!qid)return;if(syQ.has(k))return;const tgt=form==="gloria"?(QA.gloria[scope]=QA.gloria[scope]||{}):QA[form];
    if(JSON.stringify(tgt[qid]??null)!==JSON.stringify(v??null)){if(v==null)delete tgt[qid];else tgt[qid]=v;changed=true;if(u&&u!==SY.who)by.add(u);}}
   else if(p[0]==="cfg"&&p[1]==="questionnaire"&&v&&!syQ.has(k)){PQ=v;pSaveMeta();changed=true;}
@@ -1553,7 +1552,7 @@ function syMerge(items){let changed=false;const by=new Set();
  else if(p[0]==="lead"&&v&&v.id!=null&&!LEADS.some(r=>r.id===v.id)){LEADS.push(v);if(!byId(v.id)){DC.push(leadToDC(v,v.id));HIST.unshift({d:v.added||TD,a:`Imported from ${v.file} by ${u||"a teammate"}`,id:v.id});}changed=true;if(u&&u!==SY.who)by.add(u);}});
  if(changed){qsave();leadsSave();rebuildFilters();applyConfig();if($('qm').hidden)refreshBehind();else qProg();if(by.size)toast(by.has("Website form")&&by.size===1?"New merchant application received":`Updated by ${[...by].join(", ")}`);}
  return changed;}
-async function syPull(full){if(!SY.on||syBusy||document.hidden&&!full)return;syBusy=true;try{const j=await syCall({action:"pull",since:full?0:SY.since});syMerge(j.items||[]);SY.since=j.now;sySave();if(!syQ.size)syStatus("Synced");}catch(e){syStatus("Can't reach the team sheet",1);}finally{syBusy=false;}}
+async function syPull(full){if(DEMO||!SY.on||syBusy||document.hidden&&!full)return;syBusy=true;try{const j=await syCall({action:"pull",since:full?0:SY.since});syMerge(j.items||[]);SY.since=j.now;sySave();if(!syQ.size)syStatus("Synced");}catch(e){syStatus("Can't reach the team sheet",1);}finally{syBusy=false;}}
 function syAllLocal(){const it=[];["max","nae","joint"].forEach(f=>Object.entries(QA[f]).forEach(([q,v])=>it.push({k:`q:${f}:-:${q}`,v})));Object.entries(QA.gloria).forEach(([cid,a])=>Object.entries(a).forEach(([q,v])=>it.push({k:`q:gloria:${cid}:${q}`,v})));LEADS.forEach(r=>it.push({k:`lead:${r.id}`,v:r}));if(CFG_EMAIL._set)it.push({k:"cfg:email",v:CFG_EMAIL});return it;}
 function syStart(){clearInterval(syTimer);syTimer=setInterval(()=>syPull(false),15000);$('syon').hidden=true;$('synow').hidden=false;$('syoff').hidden=false;['syurl','sycode','sywho'].forEach(id=>$(id).disabled=true);}
 function syFill(){$('syurl').value=SY.url||"";$('sycode').value=SY.code?"••••••••":"";$('sywho').value=SY.who||"";}
@@ -1567,7 +1566,7 @@ $('syon').onclick=async()=>{const url=$('syurl').value.trim(),code=$('sycode').v
 $('synow').onclick=async()=>{await syFlush();await syPull(false);$('symsg').textContent="Synced just now.";};
 $('syoff').onclick=()=>{clearInterval(syTimer);SY={url:"",code:"",who:SY.who,on:false,since:0};sySave();['syurl','sycode','sywho'].forEach(id=>$(id).disabled=false);$('syon').hidden=false;$('synow').hidden=true;$('syoff').hidden=true;syFill();syStatus("Not connected");$('symsg').textContent="Disconnected. Your local copy stays on this device.";};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.on)syPull(false);});
-syFill();if(SY.on&&SY.url&&SY.code){syStart();syStatus("Connecting…");syPull(false);syCall({action:"ping"}).then(j=>{if(j.user){SY.role=j.user.role;SY.legacy=!!j.user.legacy;}SY.v2=j.version===2;sySave();if(location.hash.slice(1)==="pipe"||!location.hash)RENDER.pipe&&RENDER.pipe();}).catch(()=>{});}
+syFill();if(!DEMO&&SY.on&&SY.url&&SY.code){syStart();syStatus("Connecting…");syPull(false);syCall({action:"ping"}).then(j=>{if(j.user){SY.role=j.user.role;SY.legacy=!!j.user.legacy;}SY.v2=j.version===2;sySave();route();}).catch(()=>{});}
 
 /* Email settings + inbound applications */
 const emDefaults=()=>({senderName:"Kaskade",replyTo:"",notify:"",autoReply:false,replySubject:"Thanks, {{first_name}}: your Kaskade payment fit review",replyBody:"Hi {{first_name}},\n\nThanks for telling us about {{company}}. Our team will review how you take payments today and get back to you by email.\n\nIf you have questions in the meantime, just reply to this message.\n\nThe Kaskade team",
@@ -1599,7 +1598,7 @@ $('inb-list').addEventListener('click',async e=>{const m=e.target.closest('[data
  if(m){const{c,sub,body}=tplFor(+m.dataset.mail);const a=document.createElement('a');a.href=`mailto:${encodeURIComponent(c.lead.inbound.email)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;a.click();hlog(c.id,"Reply opened in email app");toast("Opened in your email app. Review it, then send it yourself.");}
  if(cp){const{c,sub,body}=tplFor(+cp.dataset.cpy);try{await navigator.clipboard.writeText(`To: ${c.lead.inbound.email}\nSubject: ${sub}\n\n${body}`);toast("Reply copied.");}catch(err){toast("Copy isn't available here.");}}});
 $('inb-copy').onclick=async()=>{const u=location.origin+location.pathname.replace(/[^/]*$/,"")+"apply/";try{await navigator.clipboard.writeText(u);toast("Apply page link copied.");}catch(e){toast(u);}};
-RENDER.inbound=dInbound;{const _s=RENDER.settings;RENDER.settings=()=>{_s&&_s();dEmail();};}
+RENDER.inbound=dInbound;{const _s=RENDER.settings;RENDER.settings=()=>{_s&&_s();dEmail();if(!DEMO){const V=$('v-settings');V.querySelectorAll('.card').forEach(c=>{c.hidden=!c.querySelector('[id^=em]');});const h=V.querySelector('.head p, .head + p');if(h)h.textContent='Email for the merchant questionnaire. Production settings only.';}};}
 
 /* Call list, discovery call kit, fit check, weekly summary */
 const CALLF={K1:"money",K2:"line",K3:"line",K4:"sel",K5:"line",K6:"sel",K7:"t",K8:"t",K9:"sel",D1:"sel",D2:"t"};
@@ -1689,9 +1688,10 @@ function route(){let h=location.hash.slice(1);const AL={"":"pipe",home:"discover
  if(h==="search"){history.replaceState(null,"",location.pathname+"#home");h="discovery";setTimeout(palOpen,0);}
  if(isExec()&&h==="discovery")h="pipe";
  let v=document.getElementById('v-'+h)&&h!=="profile"&&h!=="cprof"?h:(isExec()?"exec":"discovery");
- const pm=/^m(\d+)$/.exec(h),pc=/^c(\d+)$/.exec(h);if(pc&&byId(+pc[1])){v="cprof";cprof(+pc[1]);}else if(pm&&M[+pm[1]]){v="profile";profile(+pm[1]);}else RENDER[v]&&RENDER[v]();
+ if(!DEMO){const adm=!SY.on||(SY.role||'admin')==='admin';const ok=["pipe","inbound","setup",...(adm?["hist","settings"]:[])];if(!ok.includes(v)){v="pipe";if(location.hash.slice(1)!=="pipe"&&!/^c\d+$/.test(h))history.replaceState(null,"",location.pathname+location.search+"#pipe");}}
+ const pm=/^m(\d+)$/.exec(h),pc=/^c(\d+)$/.exec(h);if(!DEMO){if(pc){v="pipe";setTimeout(()=>lp(+pc[1]),60);}RENDER[v]&&RENDER[v]();}else if(pc&&byId(+pc[1])){v="cprof";cprof(+pc[1]);}else if(pm&&M[+pm[1]]){v="profile";profile(+pm[1]);}else RENDER[v]&&RENDER[v]();
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
- document.getElementById('demob')?.remove();if(!["pipe","hist","setup","settings","sources","usage","import","inbound"].includes(v)){const b=document.createElement('div');b.id='demob';b.innerHTML='<b>DEMO WORKSPACE.</b> This page mixes fictional sample merchants (Halcyon, Global Gaming Holdings and others) with real leads. None of the sample merchants, numbers or signals are real. For real records only, use <a href="#pipe" style="color:inherit;text-decoration:underline">Pipeline</a>.';document.getElementById('v-'+v)?.prepend(b);}
+ document.getElementById('demob')?.remove();if(DEMO){const b=document.createElement('div');b.id='demob';b.innerHTML='<b>DEMO ENVIRONMENT.</b> Fictional sample merchants only. Nothing here is saved to or read from production. <a href="?demo=0#pipe" style="color:inherit;text-decoration:underline">Leave demo</a>';document.getElementById('v-'+v)?.prepend(b);}
  const g=GROUP[v]||"home";renderNav(g);renderSub(g,v);
  drawer(false);scrollTo(0,0);}
 addEventListener('hashchange',route);route();
@@ -1781,11 +1781,12 @@ function autoStage(r){const s=pStage(r);if(!SYS_ST.includes(s)&&!(s==="Rejected"
 let PTAB="queue",PRUNS=null;
 const reached=(r,s)=>(r.stages||[]).some(x=>x.stage===s)||pStage(r)===s;
 function pipe(){const R=recs();R.forEach(autoStage);const E=R.filter(r=>elig(r).status==="Excluded");
- const imp=PIMP.reduce((a,b)=>a+(b.rows||0),0),dups=PIMP.reduce((a,b)=>a+(b.exact||0)+(b.probable||0),0);
- const C=[["Total imported",imp],["Unique companies",R.length],["Duplicates found",dups],["Excluded",E.length],["Discovered (public)",R.filter(r=>r.file==="Live search").length],["Research qualified",R.filter(r=>reached(r,"Research Qualified")).length],["Gloria validated",R.filter(r=>reached(r,"Gloria Validated")).length],["Max approved",R.filter(r=>reached(r,"Outreach Approved")).length],["Interested",R.filter(r=>reached(r,"Interested")).length],["Sales qualified",R.filter(r=>reached(r,"Sales Qualified")).length],["Activated",R.filter(r=>reached(r,"Activated")).length]];
- $('pcount').innerHTML=C.map(([l,n])=>`<div class="card pc"><b>${n}</b><span>${l}</span></div>`).join('');
+ const P=R.filter(r=>!r.listType||r.listType==="historical"||r.listType==="lost"),cur=st=>P.filter(r=>pStage(r)===st).length;
+ const C=[["Total discovered (public sources)",R.filter(r=>r.file==="Live search").length],["Unique merchants",P.length],["Websites researched",R.filter(r=>r.lastResearched&&!/failed/i.test(JSON.stringify((r.evidence||[]).slice(-1)))).length],["Research backlog",R.filter(r=>r.file==="Live search"&&r.domain&&!r.lastResearched).length],["Research qualified",P.filter(r=>reached(r,"Research Qualified")).length],["Gloria validated",P.filter(r=>reached(r,"Gloria Validated")).length],["Max approved",P.filter(r=>reached(r,"Outreach Approved")).length],["Activated",P.filter(r=>reached(r,"Activated")).length]];
+ const SC=["Discovered","Potential Fit","Research Qualified","Insufficient Information","Gloria Review","Gloria Validated","Max Approval","Outreach Approved","Contacted","Interested","Sales Qualified","Activated","Nurture","Rejected"];
+ $('pcount').innerHTML=(R.length?C.map(([l,n])=>`<div class="card pc"><b>${n}</b><span>${l}</span></div>`).join(''):'<div class="card" style="grid-column:1/-1"><b>No production records yet.</b> <span class="mut">Run discovery, wait for the daily run, or import Max\'s files. Nothing on this page is sample data.</span></div>')+(R.length?`<div class="card" style="grid-column:1/-1;font-size:13px"><b>Current stage:</b> ${SC.map(x=>`${x === "Outreach Approved"?"Max approved":x} <b>${cur(x)}</b>`).join(" · ")}<br><span class="mut">Excluded by eligibility rules: ${E.length} · Import duplicates found: ${PIMP.reduce((a,b)=>a+(b.exact||0)+(b.probable||0),0)} · Rows imported: ${PIMP.reduce((a,b)=>a+(b.rows||0),0)}</span></div>`:"");
  const legacy=SY.on&&!SY.v2;$('pstat').innerHTML=!SY.on?`<b>Not connected.</b> Records are stored privately in the team Google Sheet. Connect under Questionnaire → Team sync with your personal access code. <span class="mut">Without it, nothing here is shared or saved for the team.</span>`:
-  `Signed in as <b>${esc(SY.who)}</b> · role <b>${esc(role())}</b>${legacy?` · <span style="color:var(--amb,#f0b35a)">Backend update pending: roles, the daily schedule and run history are NOT active until the new backend version is deployed.</span>`:SY.legacy?` · <span class="mut">Using the shared team code (admin). Switch to your personal code.</span>`:""}`;
+  `Signed in as <b>${esc(SY.who)}</b> · role <b>${esc(role())}</b><div id="pjob" class="mut" style="font-size:13px;margin-top:4px"></div>`;
  pTabs();pList();pExp();pHealth(R);pRuns();pQ();}
 function pTabs(){const R=recs(),q=s=>R.filter(r=>pStage(r)===s).length;
  const T=[["queue","Research qualified",q("Research Qualified")],["fit","Potential fit",q("Potential Fit")+q("Discovered")],["gloria","Gloria review",q("Gloria Review")+q("Gloria Validated")],["max","Max approval",q("Max Approval")],["sales","Outreach & sales",R.filter(r=>ORDER(pStage(r))>=ORDER("Outreach Approved")&&!["Rejected","Nurture"].includes(pStage(r))).length],["warm","Warm (Max's contacts)",R.filter(r=>r.historical&&r.sources?.length>1).length],["info","Insufficient info",q("Insufficient Information")],["rej","Rejected & excluded",q("Rejected")+q("Nurture")]];
@@ -1804,6 +1805,9 @@ async function pRuns(force){if(!SY.on){$('pruns').innerHTML='<p class="mut">Not 
 function pRunsDraw(){const j=PRUNS||{};if(j.err){$('pruns').innerHTML=`<p style="color:var(--amb,#f0b35a)">${esc(j.err)}</p>`;$('pconn').textContent="";return;}
  const c=j.connectors||{};$('pconn').innerHTML=Object.entries({wikidata:"Wikidata",ch:"Companies House",website:"Websites",schedule:"Daily run"}).map(([k,l])=>`${l}: <b style="color:${/^(CONNECTED|SCHEDULED)/.test(c[k]?.status)?"var(--tq)":"#ef7d7d"}">${esc(c[k]?.status||"?")}</b>`).join(" · ");
  const R=j.runs||[];const lastOk={};R.forEach(x=>{if(x.status==="OK"&&!lastOk[x.source])lastOk[x.source]=x.started;});
+ const lastBy=f=>R.find(f),ld=lastBy(x=>x.status==="OK"&&x.source!=="Website research"),lr=lastBy(x=>x.status==="OK"&&x.source==="Website research"),day=Date.now()-864e5,fails=R.filter(x=>x.status!=="OK"&&new Date(x.started).getTime()>day);
+ const sched=R.filter(x=>/Daily schedule|Hourly research/.test(x.trigger));const fmt=x=>x?esc(new Date(x.started).toLocaleString()):"never";
+ if($('pjob'))$('pjob').innerHTML=`Last successful discovery: <b>${fmt(ld)}</b> · Last website research: <b>${fmt(lr)}</b> · Background jobs: <b>${sched.length?`ran unattended ${sched.length} time(s), last ${fmt(sched[0])}`:"PENDING VERIFICATION (no unattended run yet; use the buttons below)"}</b> · Connector failures (24 h): <b style="color:${fails.length?"#ef7d7d":"inherit"}">${fails.length}</b>`;
  $('pruns').innerHTML=R.length?`<p class="mut" style="font-size:12px;margin:0 0 6px">Last success: ${Object.entries(lastOk).map(([k,v])=>`${esc(k)} ${esc(String(v).slice(0,16).replace("T"," "))}`).join(" · ")}</p><table class="ptab"><thead><tr><th>When</th><th>Trigger</th><th>Source</th><th>Search</th><th>Status</th><th>Found</th><th>Added</th><th>Excluded</th><th>Duplicates</th><th>Error</th></tr></thead><tbody>${R.slice(0,30).map(x=>`<tr><td>${esc(String(x.started).slice(0,16).replace("T"," "))}</td><td>${esc(x.trigger)}</td><td>${esc(x.source)}</td><td>${esc(x.preset)}</td><td style="color:${x.status==="OK"?"var(--tq)":"#ef7d7d"}">${esc(x.status)}</td><td>${x.found}</td><td>${x.added}</td><td>${x.excluded}</td><td>${x.duplicates}</td><td class="mut">${esc(x.error||"")}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">No discovery runs recorded yet.</p>';}
 async function pDiscover(){if(!SY.on){toast("Connect Team sync first.");return;}if(!pcan("max")){toast("Only Max or an administrator can start discovery.");return;}
  const b=$('pdisc');b.disabled=true;$('pdiscst').textContent="Running on the server… this can take 1–3 minutes.";
@@ -1927,7 +1931,7 @@ $('plist').onkeydown=e=>{const t=e.target.closest('[data-lp]');if(t&&e.key==="En
 $('pexp').onclick=e=>{const b=e.target.closest('[data-px]');if(b)pExport(+b.dataset.px);};
 $('lpx').onclick=()=>{$('lpm').hidden=true;};$('lpm').addEventListener('click',e=>{if(e.target.id==="lpm")$('lpm').hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==="Escape"&&!$('lpm').hidden)$('lpm').hidden=true;});
-RENDER.pipe=pipe;RENDER.hist=hist;
+RENDER.pipe=pipe;RENDER.hist=hist;route();
 
 /* Guide */
 const gdOpen=o=>{$('guide').hidden=!o;if(o){const ex=typeof isExec==="function"&&isExec();gdTab(ex?"max":"team");}};

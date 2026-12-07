@@ -25,7 +25,7 @@
  * The first time the apply page sends email, Apps Script asks you to approve
  * Gmail sending: run testEmail once from the editor to approve it in advance.
  *
- * To change the access code: Project Settings → Script properties → TEAM_KEY.
+ * Access codes: run rotateAccessCodes from the editor (writes new codes to a private sheet tab).
  * No secrets are stored in this file.
  */
 
@@ -38,14 +38,11 @@ const MAX_VALUE = 45000; // characters per cell, under the Sheets 50,000 limit
 
 function setup() {
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('TEAM_KEY')) {
-    props.setProperty('TEAM_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
-  }
   props.setProperty('SHEET_ID', book_().getId()); // remembered, so pasting a new version keeps the link
   sheet_('Store', STORE);
   sheet_('Activity', ACTIVITY);
   sheet_('Inbound', INBOUND);
-  Logger.log('Team access code: ' + props.getProperty('TEAM_KEY'));
+  Logger.log('Setup done. For access codes run rotateAccessCodes: codes go to a private sheet tab, never to this log.');
 }
 
 function doGet() {
@@ -73,7 +70,12 @@ function doPost(e) {
     case 'discover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start discovery.' });
       return out_(runDiscovery_('Manual · ' + uname));
-    case 'research_next': return out_(researchBatch_('Manual · ' + uname, Math.min(15, Number(body.n) || 10)));
+    case 'delete':
+      if (who.role !== 'admin') return out_({ ok: false, error: 'Administrator only.' });
+      return out_(delete_(uname, String(body.k || '')));
+    case 'research_next':
+      if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start research.' });
+      return out_(researchBatch_('Manual · ' + uname, Math.min(15, Number(body.n) || 10)));
     case 'audit': return out_({ ok: true, rows: lastRows_('Activity', 100) });
     default: return out_({ ok: false, error: 'unknown action' });
   }
@@ -112,6 +114,8 @@ function push_(user, items, who) {
       const val = JSON.stringify(it.v === undefined ? null : it.v);
       if (val.length > MAX_VALUE) { rejected.push(k + ': too large'); return; }
       if (k === 'cfg:questionnaire' && who.role !== 'max' && who.role !== 'admin') { rejected.push(k + ': only Max can approve the questionnaire'); return; }
+      if (/^cfg:(email|imports|review)$/.test(k) && who.role !== 'admin') { rejected.push(k + ': administrator only'); return; }
+      if (/^q:/.test(k) && who.role === 'gloria' && !/^q:gloria:/.test(k)) { rejected.push(k + ': Gloria can only save her own merchant validation forms'); return; }
       if (/^lead:/.test(k)) {
         var prev = index[k] ? safeParse_(rows[index[k] - 1][1]) : null;
         var why = stageCheck_(prev, it.v, who);
@@ -456,8 +460,6 @@ function auth_(body) {
   var props = PropertiesService.getScriptProperties();
   var key = String(body.key || '');
   if (!key) return null;
-  var team = props.getProperty('TEAM_KEY');
-  if (team && key === team) return { name: String(body.user || 'Admin').slice(0, 40), role: 'admin', legacy: true };
   var u = users_()[hash_(key)];
   return u ? { name: u.name, role: u.role } : null;
 }
@@ -466,14 +468,31 @@ function createUser(name, role) {
   if (['admin', 'gloria', 'max'].indexOf(role) < 0) throw new Error('role must be admin, gloria or max');
   var all = users_();
   Object.keys(all).forEach(function (h) { if (all[h].name === name) delete all[h]; });
-  var code = Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+  var code = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   all[hash_(code)] = { name: name, role: role, created: new Date().toISOString() };
   PropertiesService.getScriptProperties().setProperty('USERS', JSON.stringify(all));
-  Logger.log(name + ' (' + role + ') access code: ' + code);
   return code;
 }
 /** Run once from the editor: creates personal codes for Nae, Gloria and Max and prints them. */
-function setupUsers() { createUser('Nae', 'admin'); createUser('Gloria', 'gloria'); createUser('Max', 'max'); }
+function setupUsers() { rotateAccessCodes(); }
+/**
+ * Run from the editor. Revokes every existing code (personal codes and the old shared team code),
+ * issues new 64-character codes for Nae (admin), Gloria and Max, and writes them ONLY to a sheet tab
+ * named "Access codes - delete after copying" in this private spreadsheet. Nothing goes to the log.
+ * Copy each code to its owner privately, then delete the tab.
+ */
+function rotateAccessCodes() {
+  var props = PropertiesService.getScriptProperties();
+  props.deleteProperty('TEAM_KEY');
+  props.setProperty('USERS', '{}');
+  var rows = [['Person', 'Role', 'Access code', 'Issued']], now = new Date();
+  [['Nae', 'admin'], ['Gloria', 'gloria'], ['Max', 'max']].forEach(function (u) { rows.push([u[0], u[1], createUser(u[0], u[1]), now]); });
+  var book = book_(), name = 'Access codes - delete after copying';
+  var old = book.getSheetByName(name); if (old) book.deleteSheet(old);
+  var sh = book.insertSheet(name); sh.getRange(1, 1, rows.length, 4).setValues(rows);
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'Administrator (editor)', 'security', 'All access codes rotated; legacy team code revoked']);
+  Logger.log('New codes written to the private tab "' + name + '". Copy them to their owners privately, then delete the tab.');
+}
 /** Run from the editor to revoke someone. */
 function removeUser(name) { var all = users_(); Object.keys(all).forEach(function (h) { if (all[h].name === name) delete all[h]; }); PropertiesService.getScriptProperties().setProperty('USERS', JSON.stringify(all)); }
 
@@ -636,4 +655,19 @@ function qcfg_() {
   var rows = sheet_('Store', STORE).getDataRange().getValues();
   for (var i = 1; i < rows.length; i++) if (rows[i][0] === 'cfg:questionnaire') return safeParse_(rows[i][1]) || {};
   return {};
+}
+
+/** Administrator only: retires one record (used to clean up acceptance-test records). Audited. */
+function delete_(user, k) {
+  if (!/^(lead|cfg):/.test(k)) return { ok: false, error: 'Only lead or cfg records can be deleted.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var st = sheet_('Store', STORE), rows = st.getDataRange().getValues();
+    for (var i = rows.length - 1; i >= 1; i--) if (rows[i][0] === k) {
+      st.getRange(i + 1, 1, 1, 4).setValues([['deleted:' + k, 'null', user, Date.now()]]);
+      sheet_('Activity', ACTIVITY).appendRow([new Date(), user + ' (admin)', 'delete', k]);
+      return { ok: true, deleted: k };
+    }
+    return { ok: false, error: 'Not found' };
+  } finally { lock.releaseLock(); }
 }

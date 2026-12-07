@@ -46,7 +46,7 @@ function setup() {
 }
 
 function doGet() {
-  return out_({ ok: true, service: 'Kaskade Hub team sync' });
+  return out_({ ok: true, service: 'Kaskade Hub team sync', env: env_() });
 }
 
 function doPost(e) {
@@ -62,7 +62,7 @@ function doPost(e) {
   if (!who) return out_({ ok: false, error: 'unauthorised' });
   const uname = who.name;
   switch (body.action) {
-    case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now(), user: who, version: 2 });
+    case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now(), user: who, version: 2, env: env_() });
     case 'pull': return out_(pull_(Number(body.since) || 0));
     case 'push': return out_(push_(uname, body.items || [], who));
     case 'research': return out_(research_(uname, body));
@@ -256,11 +256,11 @@ function sendEmails_(rec) {
     const opts = { name: clean_(cfg.senderName || 'Kaskade', 60) };
     if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cfg.replyTo || '')) opts.replyTo = cfg.replyTo;
     if (cfg.autoReply && cfg.replySubject && cfg.replyBody) {
-      MailApp.sendEmail(rec.inbound.email, fill_(cfg.replySubject, rec).slice(0, 200), fill_(cfg.replyBody, rec), opts);
+      mail_(rec.inbound.email, fill_(cfg.replySubject, rec).slice(0, 200), fill_(cfg.replyBody, rec), opts);
     }
     const team = String(cfg.notify || '').split(/[,;\s]+/).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).slice(0, 5);
     if (team.length) {
-      MailApp.sendEmail(team.join(','), 'New merchant application: ' + rec.name,
+      mail_(team.join(','), 'New merchant application: ' + rec.name,
         'Company: ' + rec.name + '\nWebsite: ' + rec.domain + '\nCountry: ' + rec.country + '\nIndustry: ' + rec.industry +
         '\nMonthly volume: ' + rec.inbound.volume + '\nPayment methods: ' + rec.inbound.methods + '\nCrypto: ' + rec.inbound.crypto +
         '\nContact: ' + rec.contact + ' (' + rec.role + ')\nEmail: ' + rec.inbound.email + '\n\n' + rec.notes +
@@ -272,12 +272,22 @@ function sendEmails_(rec) {
 }
 
 function testEmail() {
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Kaskade Hub email test', 'Email sending works.');
+  mail_(Session.getEffectiveUser().getEmail(), 'Kaskade Hub email test', 'Email sending works.');
 }
 
 function book_() {
-  const id = SHEET_ID || PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  var pr = PropertiesService.getScriptProperties();
+  const id = SHEET_ID || pr.getProperty('SHEET_ID');
+  // Staging guard: a staging project must never open the production sheet (PROD_SHEET_ID is set only in staging's properties).
+  if (env_() === 'staging' && (!id || id === pr.getProperty('PROD_SHEET_ID'))) throw new Error('Staging is not allowed to use the production sheet.');
   return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+/** 'staging' when the ENV script property says so; anything else is production. */
+function env_() { return PropertiesService.getScriptProperties().getProperty('ENV') === 'staging' ? 'staging' : 'production'; }
+/** Staging never emails anyone: it logs what it would have sent. */
+function mail_(to, subject, body, opt) {
+  if (env_() === 'staging') { try { sheet_('Activity', ACTIVITY).appendRow([new Date(), 'STAGING', 'email suppressed', 'to ' + to + ': ' + subject]); } catch (e) {} return; }
+  MailApp.sendEmail(to, subject, body, opt || {});
 }
 
 function sheet_(name, headers) {
@@ -292,6 +302,7 @@ function sheet_(name, headers) {
 }
 
 function out_(obj) {
+  if (obj && typeof obj === 'object' && !obj.env) obj.env = env_();
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 

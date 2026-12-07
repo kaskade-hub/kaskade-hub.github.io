@@ -116,4 +116,12 @@ const lg3=call({action:'outreach_log',key:C.Max,id:P.probName,channel:'email',su
 t('a NEW match after release re-suppresses at the next outreach step',lg3.ok===false&&g(P.probName).suppression.suppressed&&g(P.probName).suppression.history.some(h=>h.action==='re-suppressed'||h.action==='release'),JSON.stringify(lg3));
 // environment guard
 
+
+const wds=['Aurora','Basalt','Cobalt','Dune','Ember','Fjord','Garnet','Harbor'];
+call({action:'import_stage',key:C.Max,bid:'SYN5',file:'suffix.csv',fileHash:'h5',type:'historical',synthetic:true,rows:wds.map((w,i)=>({n:i+2,mapped:{company_name:w+' Brandword',website:w.toLowerCase()+'-bw.example'}}))});
+const pv5=call({action:'import_preview',key:C.Max,bid:'SYN5'});
+t('FALSE POSITIVE: names sharing only a common suffix are not flagged against each other',pv5.summary['new']===8,JSON.stringify(pv5.summary));
+call({action:'import_commit',key:C.Max,bid:'SYN5'});
+push(C.Nae,{id:140,name:'Zulu Brandword',file:'Live search',domain:'zulu-bw.example'});
+t('FALSE POSITIVE: new prospect sharing only that suffix is not suppressed',!g(140).suppression,JSON.stringify(g(140).suppression));
 console.log(R.join('\n'));

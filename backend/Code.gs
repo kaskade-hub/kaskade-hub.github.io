@@ -70,6 +70,9 @@ function doPost(e) {
     case 'discover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start discovery.' });
       return out_(runDiscovery_('Manual · ' + uname));
+    case 'recover':
+      if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start website recovery.' });
+      return out_(recoverWebsites_('Manual · ' + uname, Math.min(20, Number(body.n) || 10)));
     case 'delete':
       if (who.role !== 'admin') return out_({ ok: false, error: 'Administrator only.' });
       return out_(delete_(uname, String(body.k || '')));
@@ -515,6 +518,8 @@ function stageCheck_(prev, next, who) {
   if (ns && ns !== ps && STAGE_ROLE[ns] && STAGE_ROLE[ns].indexOf(who.role) < 0) return 'only ' + STAGE_ROLE[ns].join(' or ') + ' can move a lead to ' + ns;
   var pa = prev && prev.max && prev.max.approval, na = next.max && next.max.approval;
   if (na && na !== pa && who.role !== 'max' && who.role !== 'admin') return 'only Max can record his approval';
+  var pps = prev && prev.partnerStage, nps = next.partnerStage;
+  if (nps && nps !== pps && PARTNER_MAX_[nps] && who.role !== 'max' && who.role !== 'admin') return 'only Max can move a platform partner to ' + nps;
   var pg = prev && prev.gloria && prev.gloria.outcome, ng = next.gloria && next.gloria.outcome;
   if (ng && ng !== pg && who.role === 'max') return "Gloria's validation is recorded by Gloria";
   return '';
@@ -575,11 +580,13 @@ function researchDue_(v, now) {
   return false;
 }
 function researchPri_(v) {
-  var c = v.category || '';
-  if (/operator|forex/i.test(c) || /igaming|forex/.test(v.preset || '')) return 0;
-  if (/game developer/i.test(c)) return 1;
-  if (/general it/i.test(c)) return 3;
-  return 2;
+  var c = v.category || '', o = v.opp || {}, w = (v.site || {}).opp || {};
+  if (/operator|forex/i.test(c) || /igaming|forex/.test(v.preset || '')) return 0;        // 1. Tier A operators
+  if (/software vendor|platform/i.test(c) || w.platform || v.entityType === 'platform') return 1; // 2. platform candidates
+  if (o.cls === 'A') return 2;                                                              // 3. direct crypto evidence
+  if (o.cls === 'D' || w.crossBorder) return 3;                                             // 4. cross-border / infrastructure
+  if (/general it/i.test(c)) return 5;
+  return 4;                                                                                 // 5. other approved sectors
 }
 function fetchAllSafe_(urls) {
   var opt = { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': UA } };
@@ -643,6 +650,7 @@ function researchBatch_(trigger, n) {
       var w = parseSite_(t.v.domain, html, 'https://' + t.v.domain);
       if (t.v.site && t.v.site.hash === w.hash && t.v.site.opp) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
       var relevant = (w.licences.length + w.crypto.length + w.payments.length + w.platforms.length + w.signals.length) > 0 || !!(w.title || w.description);
+      if (w.opp && (w.opp.platform || w.opp.b2b || w.opp.network)) { try { w.platformProbe = platformProbe_(t.v.domain); } catch (e) { w.platformProbe = { error: String(e.message || e).slice(0, 100) }; } }
       finish_(t, relevant ? 'evidence' : 'no-evidence', w, '');
     });
   }
@@ -651,7 +659,7 @@ function researchBatch_(trigger, n) {
     stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
   return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
 }
-function hourlyResearch(e) { researchBatch_(e && e.triggerUid ? 'Hourly research' : 'Editor run', rcfg_('RESEARCH_PER_RUN', 30)); }
+function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 30)); recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
 
 /* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
 var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],
@@ -893,7 +901,12 @@ function oppSignals_(text) {
     crossBorder: has(/\bmulti[- ]?currenc(y|ies)\b|\bcross[- ]border\b|\b(available|operating|players|clients|customers)\s+in\s+\d{2,3}\+?\s+countries\b|\bworldwide\s+(payments?|customers|clients|players)\b|\blocal\s+payment\s+methods\b/i),
     subscription: has(/\b(subscriptions?|recurring\s+(billing|payments?)|monthly\s+plan|membership\s+fee)\b/i),
     platform: has(/\b(white[- ]?label|turnkey\s+(platform|solution)|b2b\s+(platform|solutions?)|platform\s+provider|aggregator|payment\s+(api|integration)|integrat(e|ion)\s+(with\s+)?(our|the)\s+api|liquidity\s+provider|prime\s+of\s+prime)\b/i),
-    expansion: has(/\b(now\s+(live|available|launched)\s+in|launch(ed|es|ing)\s+in|expan(ds|ded|ding|sion)\s+(in)?to)\s+[A-Z][a-z]+/)
+    expansion: has(/\b(now\s+(live|available|launched)\s+in|launch(ed|es|ing)\s+in|expan(ds|ded|ding|sion)\s+(in)?to)\s+[A-Z][a-z]+/),
+    onramp: has(/\b(buy|purchase)\s+(crypto|bitcoin|usdt|btc|eth)\b|\bon-?ramp\b|\bfiat[- ]to[- ]crypto\b/i),
+    offramp: has(/\b(sell|cash\s*out|convert)\s+(your\s+)?(crypto|bitcoin|usdt|btc)\s*(to|into|for)?\s*(fiat|cash|bank|eur|usd)?\b|\boff-?ramp\b|\bcrypto[- ]to[- ]fiat\b/i),
+    settlement: has(/\bsettle(ment|d|s)?\s+(in|to)\s+(usdt|usdc|crypto|stablecoins?)\b|\bstablecoin\s+(payouts?|settlement)\b|\bcrypto\s+payouts?\b/i),
+    b2b: has(/\b(for|serving|trusted\s+by|powering|used\s+by)\s+(\d+\+?\s+)?(operators|brokers|merchants|casinos|sportsbooks|brands|exchanges|fintechs)\b/i),
+    network: has(/\b\d{2,5}\+?\s+(operators|brands|casinos|brokers|merchants|clients|partners)\b/i)
   };
 }
 var OPP_CLASS_ = { A: 'DIRECT CRYPTO PAYMENT OPPORTUNITY', B: 'FIAT-TO-CRYPTO OPPORTUNITY', C: 'PLATFORM INTEGRATION OPPORTUNITY', D: 'PAYMENT INFRASTRUCTURE OPPORTUNITY', E: 'POTENTIAL — NEEDS VALIDATION', F: 'NO DEMONSTRATED FIT' };
@@ -912,24 +925,40 @@ function opportunity_(r) {
     if (o.cryptoAccept) add('Website says: "' + o.cryptoAccept + '"', 'CREDIBLE INDICATION');
     if (o.cryptoNegative) { add('Website says: "' + o.cryptoNegative + '"', 'CONFLICTING INFORMATION'); conflicts.push('Website both mentions crypto and says it is not accepted'); }
     if (o.ramp) add('Website mentions buying/selling or cashing out crypto: "' + o.ramp + '"', 'CREDIBLE INDICATION');
-    if (o.providers && o.providers.length) add('Payment providers named on website: ' + o.providers.join(', '), 'CREDIBLE INDICATION');
+    if (o.providers && o.providers.length) add('Payment providers named on website: ' + o.providers.join(', ') + ' (a dependency, not evidence of dissatisfaction)', 'CREDIBLE INDICATION');
+    if (o.settlement) add('Crypto/stablecoin settlement signal: "' + o.settlement + '"', 'CREDIBLE INDICATION');
+    if (o.onramp && o.offramp) add('Both buying and cashing out crypto are mentioned', 'CREDIBLE INDICATION');
     if (o.friction) add('Website mentions payment friction: "' + o.friction + '"', 'CREDIBLE INDICATION');
     if (o.crossBorder) add('Cross-border / multi-currency signal: "' + o.crossBorder + '"', 'CREDIBLE INDICATION');
     if (o.subscription) add('Recurring payments signal: "' + o.subscription + '"', 'CREDIBLE INDICATION');
     if (o.platform) add('Platform / integration signal: "' + o.platform + '"', 'CREDIBLE INDICATION');
     if (o.expansion) add('Expansion signal: "' + o.expansion + '"', 'CREDIBLE INDICATION');
     var cryptoNames = (w.crypto || []).filter(function (c) { return c !== 'Crypto'; });
-    var infra = [o.providers && o.providers.length >= 2, !!o.friction, !!o.crossBorder, !!o.subscription].filter(Boolean).length;
+    var infra = [o.providers && o.providers.length >= 2, !!o.friction, !!o.crossBorder, !!o.subscription, !!o.settlement].filter(Boolean).length;
+    var pp = w.platformProbe || {}, platEv = [];
+    if (pp.docs) platEv.push('API/developer documentation found at ' + pp.docs);
+    if (o.b2b) platEv.push('Website describes serving businesses: "' + o.b2b + '"');
+    if (o.network) platEv.push('Website states a merchant/operator network: "' + o.network + '"');
+    if (pp.partners) platEv.push('Partner/integration page found at ' + pp.partners);
+    var isPlatform = !!(o.platform || /software vendor|platform/i.test(r.category || '')) && platEv.length >= 1 && (pp.docs || o.b2b || o.network);
+    r.entityType = isPlatform ? 'platform' : 'merchant';
+    r.platform = isPlatform ? { evidence: platEv, docs: pp.docs || '', partners: pp.partners || '', network: o.network || '', at: today } : (o.platform ? { candidateOnly: true, note: 'Platform words on the website but no evidence of a product serving third-party merchants', at: today } : undefined);
+    platEv.forEach(function (x) { add(x, 'CREDIBLE INDICATION'); });
     if (o.cryptoAccept && !o.cryptoNegative) { cls = 'A'; reasons.push('The merchant\'s website states it accepts or takes deposits in crypto'); }
     else if (o.ramp) { cls = 'B'; reasons.push('The website mentions buying, selling or cashing out crypto (fiat ↔ crypto need)'); }
-    else if (o.platform && (/software vendor|platform|game developer/i.test(r.category || '') || /turnkey|b2b|platform provider|aggregator|liquidity provider|prime of prime/i.test(o.platform))) { cls = 'C'; reasons.push('Platform or B2B infrastructure company: integrating Kaskade could enable several merchants'); }
+    else if (isPlatform) { cls = 'C'; reasons.push('Platform serving third-party merchants: ' + platEv.join('; ')); }
     else if (infra >= 2) { cls = 'D'; reasons.push('Two or more payment-infrastructure signals: ' + [o.providers && o.providers.length >= 2 ? 'several payment providers' : '', o.friction ? 'payment friction' : '', o.crossBorder ? 'cross-border/multi-currency' : '', o.subscription ? 'recurring payments' : ''].filter(String).join(', ')); }
     else if (relevant || cryptoNames.length) { cls = 'E'; reasons.push(cryptoNames.length ? 'Crypto is mentioned (' + cryptoNames.join(', ') + ') but acceptance is not stated' : 'Relevant category "' + r.category + '", but the website shows no specific payment use case'); if (cryptoNames.length) add('Crypto terms appear on the website without an acceptance statement', 'INFERENCE'); }
     else { cls = 'F'; reasons.push('Website researched: no crypto, ramp, platform or payment-infrastructure evidence, and the category is not a priority'); }
     if (cls !== 'A' && cryptoNames.length && /operator|forex/i.test(r.category || '')) add('Gaming/Forex operator mentioning crypto may need on/off-ramp: unconfirmed', 'INFERENCE');
   }
+  var sub = '';
+  if (cls === 'E') {
+    if (!r.domain || /blocked|unreachable/.test(r.researchStatus || '') || (r.recovery && r.recovery.status === 'review')) sub = 'E3';
+    else if (o) sub = 'E2'; else sub = 'E1';
+  }
   r.evidence = (r.evidence || []).filter(function (e) { return e.source !== 'opportunity'; }).concat(ev);
-  r.opp = { cls: cls, label: OPP_CLASS_[cls], reasons: reasons, conflicts: conflicts, version: OPP_VERSION, at: new Date().toISOString(), basis: o ? 'website ' + (r.lastChecked || r.lastResearched || '') : 'category only' };
+  r.opp = { sub: sub, subLabel: ({ E1: 'RESEARCH PENDING', E2: 'INSUFFICIENT EVIDENCE', E3: 'MANUAL INVESTIGATION' })[sub] || '', cls: cls, label: OPP_CLASS_[cls], reasons: reasons, conflicts: conflicts, version: OPP_VERSION, at: new Date().toISOString(), basis: o ? 'website ' + (r.lastChecked || r.lastResearched || '') : 'category only' };
   return r;
 }
 /** Run from the editor: classifies every lead from already-stored data. No web requests. */
@@ -944,4 +973,77 @@ function classifyOpportunities() {
   sheet_('Activity', ACTIVITY).appendRow([new Date(), 'SYSTEM / AUTOMATED PROCESS', 'opportunity', n + ' leads classified ' + JSON.stringify(counts)]);
   Logger.log(JSON.stringify(counts));
   return counts;
+}
+
+var PARTNER_STAGES = ['Discovered', 'Technical Research', 'Max Approval', 'Partner Discussion', 'Technical Assessment', 'Agreement', 'Connected Merchants', 'Rejected'];
+var PARTNER_MAX_ = { 'Partner Discussion': 1, 'Technical Assessment': 1, 'Agreement': 1, 'Connected Merchants': 1 };
+/** Looks for real platform evidence: developer docs or partner/integration pages. At most 4 paths, fetched together once. */
+function platformProbe_(domain) {
+  var paths = ['/docs', '/developers', '/api', '/partners'], out = {};
+  var res = fetchAllSafe_(paths.map(function (p) { return 'https://' + domain + p; }));
+  res.forEach(function (r, i) {
+    if (!r || r.error || r.getResponseCode() !== 200) return;
+    var txt = r.getContentText().slice(0, 200000);
+    if (i < 3 && !out.docs && /\b(endpoint|api reference|authentication|webhook|sdk|rest api|integration guide)\b/i.test(txt)) out.docs = 'https://' + domain + paths[i];
+    if (i === 3 && /\b(partner|reseller|affiliate|integration)\b/i.test(txt)) out.partners = 'https://' + domain + paths[i];
+  });
+  return out;
+}
+
+/* ---- Official website recovery (no guessing assigned without proof) ----
+ * Candidates are built only from the company's registered name. A candidate is ASSIGNED only when the page shows the
+ * company's registered number from Companies House (UK companies must show it on their website). If only the name
+ * matches, it goes to manual review and is NOT assigned. Every candidate keeps its URL, date, confidence and reason.
+ */
+function recoverWebsites_(trigger, n) {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), todo = [], today = new Date().toISOString().slice(0, 10), t0 = Date.now();
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue;
+    var v = safeParse_(rows[i][1]);
+    if (!v || v.domain || v.file !== 'Live search' || (v.recovery && v.recovery.at)) continue;
+    todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
+  }
+  todo.sort(function (a, b) { return a.pri - b.pri; });
+  var stats = { assigned: 0, review: 0, none: 0 }, done = 0;
+  for (var k = 0; k < todo.length && done < n && Date.now() - t0 < rcfg_('RESEARCH_BUDGET_S', 150) * 1000; k++) {
+    var r = todo[k].v, base = String(r.name || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|plc|llp|llc|inc|group|holdings?|the)\b\.?/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').trim();
+    var words = base.split(/\s+/).filter(String);
+    if (!words.length) { r.recovery = { status: 'none', at: today, note: 'Name too short to search' }; continue; }
+    var slugs = [words.join(''), words.join('-')].filter(function (x, j, a) { return x.length >= 4 && a.indexOf(x) === j; });
+    var tlds = /registry/.test(r.countrySource || '') || /united kingdom/i.test(r.country || '') ? ['.co.uk', '.com', '.uk'] : ['.com', '.net', '.io'];
+    var cands = []; slugs.forEach(function (sl) { tlds.forEach(function (t) { cands.push(sl + t); }); });
+    cands = cands.slice(0, 6);
+    var res = fetchAllSafe_(cands.map(function (d) { return 'https://' + d + '/'; }));
+    var num = ((r.evidence || []).map(function (e) { return e.claim; }).join(' ').match(/Active UK company (\w+)/) || [])[1] || '';
+    var found = [];
+    res.forEach(function (resp, j) {
+      if (!resp || resp.error || resp.getResponseCode() >= 400) return;
+      var html = resp.getContentText().slice(0, 400000), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      var title = ((html.match(/<title[^>]*>([^<]{0,140})/i) || [])[1] || '').trim();
+      var nameHit = new RegExp('\\b' + words.slice(0, 3).join('\\s*') + '\\b', 'i').test(text);
+      var numHit = num && new RegExp('\\b0*' + num.replace(/^0+/, '') + '\\b').test(text);
+      if (numHit) found.push({ domain: cands[j], confidence: 'High', why: 'Page shows Companies House number ' + num + ' and the company name', url: 'https://' + cands[j] + '/', date: today, title: title });
+      else if (nameHit) found.push({ domain: cands[j], confidence: 'Medium', why: 'Page title/text contains the company name "' + words.join(' ') + '" but no registration number was found', url: 'https://' + cands[j] + '/', date: today, title: title });
+    });
+    r.websiteCandidates = found;
+    var hi = found.filter(function (f) { return f.confidence === 'High'; });
+    if (hi.length === 1) {
+      r.domain = hi[0].domain; r.domainSource = { method: 'registry number match', url: hi[0].url, date: today, confidence: 'High' };
+      r.evidence = (r.evidence || []).concat([{ field: 'identity', claim: 'Official website ' + hi[0].domain + ': ' + hi[0].why, label: 'VERIFIED FACT', url: hi[0].url, date: today, source: 'recovery' }]);
+      r.recovery = { status: 'assigned', at: today }; stats.assigned++;
+    } else if (found.length) { r.recovery = { status: 'review', at: today }; stats.review++; }
+    else { r.recovery = { status: 'none', at: today, note: 'No candidate website matched the company name' }; stats.none++; }
+    opportunity_(r);
+    st.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
+    done++;
+  }
+  sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website recovery', '', 'OK', done, stats.assigned, 0, 0, 'assigned ' + stats.assigned + ', needs review ' + stats.review + ', none found ' + stats.none, Math.round((Date.now() - t0) / 1000)]);
+  return { ok: true, checked: done, stats: stats, remaining: Math.max(0, todo.length - done) };
+}
+/** Before a big change: copies the Store tab to a dated backup tab in the same private sheet. */
+function backupStore() {
+  var b = book_(), name = 'Store backup ' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  b.getSheetByName('Store').copyTo(b).setName(name);
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'Administrator (editor)', 'backup', 'Store copied to "' + name + '"']);
+  Logger.log('Backup tab: ' + name);
 }

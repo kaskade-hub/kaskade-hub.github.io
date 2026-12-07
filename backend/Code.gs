@@ -70,6 +70,8 @@ function doPost(e) {
     case 'discover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start discovery.' });
       return out_(runDiscovery_('Manual · ' + uname));
+    case 'website':
+      return out_(websiteDecision_(body, who, uname));
     case 'recover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start website recovery.' });
       return out_(recoverWebsites_('Manual · ' + uname, Math.min(20, Number(body.n) || 10)));
@@ -121,7 +123,7 @@ function push_(user, items, who) {
       if (/^q:/.test(k) && who.role === 'gloria' && !/^q:gloria:/.test(k)) { rejected.push(k + ': Gloria can only save her own merchant validation forms'); return; }
       if (/^lead:/.test(k)) {
         var prev = index[k] ? safeParse_(rows[index[k] - 1][1]) : null;
-        var why = stageCheck_(prev, it.v, who);
+        var why = stageCheck_(prev, it.v, who) || websiteGuard_(prev, it.v, who);
         if (why) { rejected.push(k + ': ' + why); return; }
         var ps = prev && prev.stage, ns = it.v && it.v.stage;
         var lastSt = it.v && it.v.stages && it.v.stages[it.v.stages.length - 1];
@@ -659,7 +661,7 @@ function researchBatch_(trigger, n) {
     stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
   return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
 }
-function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 30)); recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
+function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 30)); if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
 
 /* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
 var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],
@@ -1027,6 +1029,8 @@ function recoverWebsites_(trigger, n) {
     });
     r.websiteCandidates = found;
     var hi = found.filter(function (f) { return f.confidence === 'High'; });
+    if (hi.length === 1 && domainTaken_(rows, hi[0].domain)) { hi[0].why += ' (already assigned to another lead, sent to review)'; hi = []; }
+    if (!num) found.forEach(function (f) { f.reviewPath = 'International: no registry number available, needs evidence review'; });
     if (hi.length === 1) {
       r.domain = hi[0].domain; r.domainSource = { method: 'registry number match', url: hi[0].url, date: today, confidence: 'High' };
       r.evidence = (r.evidence || []).concat([{ field: 'identity', claim: 'Official website ' + hi[0].domain + ': ' + hi[0].why, label: 'VERIFIED FACT', url: hi[0].url, date: today, source: 'recovery' }]);
@@ -1034,6 +1038,7 @@ function recoverWebsites_(trigger, n) {
     } else if (found.length) { r.recovery = { status: 'review', at: today }; stats.review++; }
     else { r.recovery = { status: 'none', at: today, note: 'No candidate website matched the company name' }; stats.none++; }
     opportunity_(r);
+    rows[todo[k].row - 1][1] = JSON.stringify(r);
     st.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
     done++;
   }
@@ -1047,3 +1052,55 @@ function backupStore() {
   sheet_('Activity', ACTIVITY).appendRow([new Date(), 'Administrator (editor)', 'backup', 'Store copied to "' + name + '"']);
   Logger.log('Backup tab: ' + name);
 }
+
+/* ---- Website review decisions: enforced here, not only in the page ---- */
+var WEB_FIELDS_ = ['domain', 'domainSource', 'recovery', 'websiteCandidates', 'domainHistory'];
+function websiteGuard_(prev, next, who) {
+  if (!prev || !next || who.role === 'admin') return '';
+  for (var i = 0; i < WEB_FIELDS_.length; i++) {
+    var f = WEB_FIELDS_[i];
+    if (JSON.stringify(prev[f] === undefined ? null : prev[f]) !== JSON.stringify(next[f] === undefined ? null : next[f]))
+      return 'website fields can only be changed through the website review action by Max or an administrator';
+  }
+  return '';
+}
+function websiteDecision_(body, who, uname) {
+  if (who.role !== 'admin' && who.role !== 'max') return { ok: false, error: 'Only Max or an administrator can confirm or reject a website.' };
+  var decision = body.decision, reason = String(body.reason || '').slice(0, 300);
+  if (decision !== 'confirm' && decision !== 'reject') return { ok: false, error: 'decision must be confirm or reject' };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), row = 0, r = null, k = 'lead:' + body.id;
+    for (var i = 1; i < rows.length; i++) if (rows[i][0] === k) { row = i + 1; r = safeParse_(rows[i][1]); break; }
+    if (!r) return { ok: false, error: 'Lead not found' };
+    var c = (r.websiteCandidates || [])[Number(body.idx)] || null, prevDomain = r.domain || '', today = new Date().toISOString();
+    if (decision === 'confirm') {
+      if (!c) return { ok: false, error: 'Candidate not found' };
+      for (var j = 1; j < rows.length; j++) {
+        if (j + 1 === row || !/^lead:/.test(rows[j][0])) continue;
+        var o = safeParse_(rows[j][1]);
+        if (o && o.domain && o.domain.toLowerCase() === c.domain.toLowerCase()) return { ok: false, error: c.domain + ' is already the website of ' + (o.name || rows[j][0]) + '. Not assigned twice.' };
+      }
+      r.domainHistory = (r.domainHistory || []).concat([{ previous: prevDomain, next: c.domain, by: uname, role: who.role, at: today, reason: reason }]);
+      r.domain = c.domain;
+      r.domainSource = { method: 'human confirmation', url: c.url, evidence: c.why, confidence: 'Confirmed', by: uname, date: today.slice(0, 10) };
+      r.recovery = { status: 'confirmed', at: today, by: uname, reason: reason };
+      delete r.site; delete r.lastChecked;
+    } else {
+      r.recovery = { status: 'rejected', at: today, by: uname, reason: reason || 'No candidate is the official website' };
+    }
+    st.getRange(row, 1, 1, 4).setValues([[k, JSON.stringify(r), uname, Date.now()]]);
+    sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', 'website ' + decision,
+      k + ' · ' + (r.name || '') + ' · previous: ' + (prevDomain || 'none') + ' · proposed: ' + (c ? c.domain : 'n/a') + ' · reason: ' + (reason || '-')]);
+    return { ok: true, lead: r };
+  } finally { lock.releaseLock(); }
+}
+
+function domainTaken_(rows, d) {
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var o = safeParse_(rows[i][1]); if (o && o.domain && o.domain.toLowerCase() === d.toLowerCase()) return true; }
+  return false;
+}
+
+/** Turns unattended website recovery on, only after a controlled batch was checked. */
+function enableUnattendedRecovery() { PropertiesService.getScriptProperties().setProperty('RECOVERY_UNATTENDED', 'on'); Logger.log('Unattended recovery: on'); }
+function disableUnattendedRecovery() { PropertiesService.getScriptProperties().deleteProperty('RECOVERY_UNATTENDED'); Logger.log('Unattended recovery: off'); }

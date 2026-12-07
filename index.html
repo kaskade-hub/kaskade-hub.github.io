@@ -337,6 +337,7 @@ body.lite .head p,body.lite .card>p.mut,body.lite .card>span.mut:not(.tn),body.l
 .todo .ic svg{width:15px;height:15px;fill:none;stroke:var(--tq);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.todo small{display:block;color:var(--mut);font-size:12px}
 .todo em{font-style:normal;font-size:12px;color:var(--tq);white-space:nowrap}
 .pal[hidden]{display:none!important}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.pc{padding:12px 14px!important}.pc b{display:block;font-size:24px}.pc span{font-size:12px;color:var(--mut,#9aa3b2)}.pgrid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.pgrid2{grid-template-columns:1fr}}.ptab{width:100%;border-collapse:collapse;font-size:13px}.ptab th,.ptab td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line,#26324a);vertical-align:top}.ptab tbody tr[data-lp]{cursor:pointer}.ptab tbody tr[data-lp]:hover{background:rgba(255,255,255,.03)}.phead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.phead h1{margin:0}#demob{background:#3a2a12;color:#f5d39a;border:1px solid #6b4d1d;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:13px}
 .gd{width:min(760px,100%);max-height:80vh;overflow:auto;padding:22px 24px}.gd h2{margin:0 0 4px;font-size:20px}.gd .gtabs{display:flex;gap:6px;margin:14px 0}.gd .gtabs button{background:var(--sf,#151c2b);border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer}.gd .gtabs button[aria-pressed=true]{border-color:var(--tq);color:var(--tq)}.gd ol{margin:0;padding-left:22px}.gd li{margin:0 0 12px;line-height:1.5}.gd li b{display:block}.gd a{color:var(--tq)}.gd .gx{float:right;background:none;border:0;color:inherit;font-size:22px;cursor:pointer}.gd .key{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-top:8px}
 .pal{position:fixed;inset:0;background:#05091299;z-index:40;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
 .palbox{width:min(620px,100%);background:var(--el);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px #0008;overflow:hidden}
@@ -534,7 +535,7 @@ body.exec{font-size:16px}
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" id="qexp">Download answers</button><label class="btn sec" style="display:inline-flex;align-items:center;cursor:pointer">Load answers file<input type="file" id="qimp" accept=".json,application/json" hidden></label></div></div>
 <div class="card" id="sycard" style="margin-bottom:14px"><div class="ch"><h3>Team sync · private Google Sheet</h3><span class="systat utag">Not connected</span></div>
 <p class="mut" style="margin:0;font-size:14px">Connect once and Max, Nae and Gloria see each other's answers, validations and imported leads within seconds. The data lives in Nae's private Google Sheet, not on this public page.</p>
-<form class="fgrid" id="syform" autocomplete="off"><label>Web app URL<input id="syurl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url"></label><label>Team access code<input id="sycode" type="password" placeholder="From Nae"></label><label>Your name<input id="sywho" list="sywhol" placeholder="e.g. Max"><datalist id="sywhol"><option>Max</option><option>Nae</option><option>Gloria</option></datalist></label></form>
+<form class="fgrid" id="syform" autocomplete="off"><label>Web app URL<input id="syurl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url"></label><label>Your access code<input id="sycode" type="password" placeholder="From Nae"></label><label>Your name<input id="sywho" list="sywhol" placeholder="e.g. Max"><datalist id="sywhol"><option>Max</option><option>Nae</option><option>Gloria</option></datalist></label></form>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="syon">Connect</button><button class="btn sec" id="synow" hidden>Sync now</button><button class="btn sec" id="syoff" hidden>Disconnect</button><span class="msg" id="symsg"></span></div>
 <details class="crit"><summary>One-time setup for Nae (about 5 minutes)</summary><ol style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.7">
 <li>Create a Google Sheet (sheets.new) called "Kaskade Hub — Team data". Keep it private.</li>
@@ -553,6 +554,33 @@ body.exec{font-size:16px}
 <div class="card" id="inb-status" style="margin-bottom:14px"></div>
 <div class="sa" id="inb-list"></div>
 </section>
+<section class="view" id="v-pipe">
+<div class="phead"><h1>Merchant pipeline</h1><span class="vtag" style="background:transparent">Real records only · scores are preliminary</span></div>
+<div id="pstat" class="card" style="margin-bottom:14px"></div>
+<div id="pcount" class="pgrid"></div>
+<div class="card" style="margin:14px 0"><div class="ch"><h3>Discovery · Mode A (public sources)</h3><span class="mut" style="font-size:12px" id="pconn"></span></div>
+<p class="mut" style="margin:0 0 10px;font-size:13px">Searches Wikidata and UK Companies House for iGaming, Forex and gaming companies, drops US, OFAC, competitor and duplicate records on the server, then reads each new company's homepage once for evidence. Nothing contacts a merchant.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="pdisc">Run discovery now</button><span class="mut" id="pdiscst" style="font-size:13px"></span></div>
+<div id="pruns" style="margin-top:10px;overflow:auto"></div></div>
+<div class="card" style="margin-bottom:14px"><div class="ch"><h3>Leads</h3><input id="pq" placeholder="Filter by name, country or domain" style="max-width:260px"></div>
+<div class="gtabs" id="ptabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px"></div><div id="plist" style="overflow:auto"></div></div>
+<div class="pgrid2"><div class="card"><h3>Excel exports</h3><p class="mut" style="font-size:13px;margin:4px 0 10px">Same 29 columns in every file. Each export is written to the audit log.</p><div id="pexp" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
+<div class="card"><h3>Health</h3><div id="phealth" style="font-size:14px"></div></div></div>
+<div class="card" style="margin-top:14px"><div class="ch"><h3>Merchant questionnaire</h3><span id="pqst" class="vtag"></span></div><p class="mut" style="font-size:13px;margin:4px 0 8px">The pre-call questionnaire stays closed to the public until Max approves its wording, privacy text and reply-to contact. Gloria can copy a link for a merchant only after that, and only for merchants Max has approved for outreach.</p><div id="pqbox"></div></div>
+</section>
+<section class="view" id="v-hist">
+<div class="phead"><h1>Historical contacts · Mode B</h1></div>
+<div id="hbanner" class="card" style="margin-bottom:14px"></div>
+<div class="card" style="margin-bottom:14px"><h3>Upload an authorised export</h3>
+<p class="mut" style="font-size:13px;margin:4px 0 10px">CSV or Excel (.xlsx). Telegram, WhatsApp, email and Salesforce exports: save them as CSV or Excel first. Nothing is merged automatically when a match is uncertain. Never upload passwords.</p>
+<div class="fgrid"><label>This file is<select id="htype"><option value="historical">Max's historical contacts</option><option value="customer">Existing customers</option><option value="active">Active opportunities</option><option value="lost">Lost opportunities</option><option value="competitor">Competitors</option><option value="dnc">Do-not-contact</option></select></label>
+<label>Where it came from<select id="hsrc"><option>Excel or CSV</option><option>Telegram export</option><option>WhatsApp export</option><option>Email contacts export</option><option>Salesforce export</option><option>Other authorised export</option></select></label>
+<label>File<input type="file" id="hfile" accept=".csv,.xlsx,.xls"></label></div>
+<div id="hmap" style="margin-top:12px"></div></div>
+<div class="card" style="margin-bottom:14px"><h3>Needs your review · possible duplicates</h3><p class="mut" style="font-size:13px;margin:4px 0 10px">These looked like an existing company but weren't certain. Decide each one; nothing was merged.</p><div id="hreview"></div></div>
+<div class="card"><h3>Import history</h3><div id="hbatches" style="overflow:auto"></div></div>
+</section>
+<div class="pal" id="lpm" hidden><div class="palbox gd" role="dialog" aria-modal="true" aria-label="Merchant profile" style="width:min(900px,100%)"><button class="gx" id="lpx" aria-label="Close">×</button><div id="lpbody"></div></div></div>
 <section class="view" id="v-import">
 <div class="head"><div><span class="demo">Processed in your browser · nothing is uploaded</span><h1>Import leads</h1><p>Bring in Max's lead files (CSV, Excel, JSON or pasted rows). The Hub maps the columns, drops personal data such as emails and phone numbers, removes duplicates against the Hub and CRM, and lists every exception for review.</p></div></div>
 <div class="bento">
@@ -613,12 +641,12 @@ body.exec{font-size:16px}
 <div class="scrim" id="scrim" hidden></div>
 
 <script>{
-const ICON={overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+const ICON={pipe:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',hist:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
 intel:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',strategic:'<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/>',
 lab:'<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
 outreach:'<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',pipeline:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',signals:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
 reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'};
-const NAV=[["home","Home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["calls","Call list","calls"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["setup","Questionnaires","setup"],["gear","Settings","settings"]];
+const NAV=[["pipe","Pipeline","pipe"],["hist","Max's contacts","hist"],["§",""],["home","Demo home","home"],["find","Find","dsearch"],["research","Research","airesearch"],["score","Score","qualify"],["briefs","Brief","briefs"],["calls","Call list","calls"],["handoff","Hand off","sfh"],["§",""],["accounts","Accounts","intel"],["signals","Signals","signals"],["people","People","dmf"],["setup","Questionnaires","setup"],["gear","Settings","settings"]];
 Object.assign(ICON,{discovery:'<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',dsearch:'<circle cx="10" cy="10" r="6"/><path d="m20 20-5.5-5.5M7.5 10h5M10 7.5v5"/>',sources:'<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>',webres:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/>',dsignals:'<path d="M4 18a8 8 0 0 1 16 0"/><path d="M8 18a4 4 0 0 1 8 0"/><circle cx="12" cy="18" r="1"/>',airesearch:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 12h4"/>',qualify:'<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20v-9"/>',usage:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',dmf:'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.3 0 2.5.3 3.5 1"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="m19.5 18.5 2 2"/>',sfh:'<path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'});
 Object.assign(ICON,{home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',find:ICON.dsearch,research:ICON.airesearch,score:ICON.qualify,briefs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',handoff:ICON.sfh,accounts:ICON.strategic,signals:ICON.dsignals,gear:ICON.settings,ask:ICON.intel,applications:ICON.outreach,calls:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'});
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -1284,11 +1312,11 @@ const RENDER={overview,intel,strategic,people,outreach,pipeline,signals,discover
 RENDER.overview=()=>{overview();featured("featCrm");};
 
 /* Journey navigation, sub-pages, Today, briefings, command search */
-const GROUP={calls:"calls",setup:"setup",import:"find",inbound:"find",exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
+const GROUP={pipe:"pipe",hist:"hist",calls:"calls",setup:"setup",import:"find",inbound:"find",exec:"home",discovery:"home",dsearch:"find",cprof:"find",airesearch:"research",webres:"research",qualify:"score",lab:"score",briefs:"briefs",sfh:"handoff",outreach:"handoff",pipeline:"handoff",intel:"accounts",strategic:"accounts",overview:"accounts",profile:"accounts",dsignals:"signals",signals:"signals",dmf:"people",people:"people",settings:"gear",sources:"gear",usage:"gear",reports:"gear"};
 const SUBS={find:[["dsearch","Discovery Engine"],["inbound","Inbound"],["import","Import leads"]],research:[["airesearch","AI agent"],["webres","Website"]],score:[["qualify","Whale scoring"],["lab","CRM scorecard"]],handoff:[["sfh","Salesforce"],["outreach","Outreach approvals"],["pipeline","Pipeline"]],accounts:[["intel","All accounts"],["strategic","Strategic"],["overview","Summary"]],signals:[["dsignals","Signal feed"],["crmsignals","CRM signals"]],people:[["dmf","Role map"],["people","CRM contacts"]],gear:[["settings","Settings"],["sources","Connectors"],["usage","Developer Mode"],["reports","Reports & questions"]]};
 const readyBrief=()=>liveDC().filter(c=>!c.brief&&c.gate==="pass"&&["A","B"].includes(dqual(c).t));
 function navCounts(){return{find:liveDC().filter(c=>c.status==="new").length,research:liveDC().filter(c=>c.status==="saved"||c.status==="ai").length,score:liveDC().filter(c=>dqual(c).t==="Insufficient").length,briefs:readyBrief().length,handoff:M.filter(m=>m.st===3&&!m.approved&&m.tier==="A").length,people:liveDC().filter(c=>["A","B"].includes(dqual(c).t)&&!(DMK[c.id]||[]).some(d=>d.name)).length};}
-const XNAV=[["home","Home","home"],["calls","Call list","calls"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["applications","Applications","inbound"],["setup","Questionnaire","setup"],["ask","Search","search"]];
+const XNAV=[["pipe","Pipeline","pipe"],["calls","Call list","calls"],["accounts","Merchants","strategic"],["briefs","Briefings","briefs"],["applications","Applications","inbound"],["setup","Questionnaire","setup"],["ask","Search","search"]];
 const isExec=()=>document.body.classList.contains("exec");
 function renderNav(g){if(isExec()&&g==="find"&&document.querySelector(".view.on")?.id==="v-inbound")g="applications";const n=isExec()?{applications:liveDC().filter(c=>c.lead?.inbound&&c.status==="new").length}:navCounts();$('nav').innerHTML=(isExec()?XNAV:NAV).map(([k,l,t])=>k==="§"?'<div class="ngrp sep"></div>':`<a href="#${t}" data-nk="${k}" title="${l}${n[k]?` (${n[k]} waiting)`:""}" ${k===g?'aria-current="page"':""}>${svg(ICON[k])}<span>${l}</span>${n[k]?`<i class="nb">${n[k]}</i>`:""}</a>`).join('');}
 function renderSub(g,v){const S=isExec()?null:SUBS[g],el=$('subnav');if(!S){el.hidden=true;el.innerHTML="";return;}el.hidden=false;const cur=v==="signals"?"crmsignals":v;el.innerHTML=S.map(([k,l])=>`<a href="#${k}" ${k===cur?'aria-current="page"':""}>${l}</a>`).join('');}
@@ -1511,11 +1539,14 @@ const syQ=new Map();let syT=null,syTimer=null,syBusy=false;
 function syStatus(t,bad){document.querySelectorAll('.systat').forEach(el=>{el.textContent=t;el.className="systat "+(bad?"utag":SY.on?"vtag":"utag");if(bad)el.style.color="var(--amb)";else el.style.color="";});}
 async function syCall(body,retry=1){let r;try{r=await fetch(SY.url,{method:"POST",body:JSON.stringify({...body,key:SY.code}),redirect:"follow"});}catch(e){if(retry){await new Promise(z=>setTimeout(z,1500));return syCall(body,retry-1);}throw new Error("Couldn't reach the team backend. Check your connection and try again.");}const j=await r.json();if(!j.ok)throw new Error(j.error==="unauthorised"?"The access code isn't right.":(j.error||"Sync error"));return j;}
 function syQueue(k,v){if(!SY.on)return;syQ.set(k,v??null);clearTimeout(syT);syT=setTimeout(syFlush,700);syStatus("Saving…");}
-async function syFlush(){if(!syQ.size)return;const items=[...syQ].map(([k,v])=>({k,v}));syQ.clear();try{await syCall({action:"push",user:SY.who||"Unknown",items});syStatus("Synced");}catch(e){items.forEach(i=>{if(!syQ.has(i.k))syQ.set(i.k,i.v);});syStatus("Offline · will retry",1);clearTimeout(syT);syT=setTimeout(syFlush,10000);}}
+async function syFlush(){if(!syQ.size)return;const items=[...syQ].map(([k,v])=>({k,v}));syQ.clear();try{const j=await syCall({action:"push",user:SY.who||"Unknown",items});syStatus("Synced");if(j.rejected&&j.rejected.length)toast("Not saved: "+j.rejected.join("; "));}catch(e){items.forEach(i=>{if(!syQ.has(i.k))syQ.set(i.k,i.v);});syStatus("Offline · will retry",1);clearTimeout(syT);syT=setTimeout(syFlush,10000);}}
 function syMerge(items){let changed=false;const by=new Set();
  items.forEach(({k,v,by:u})=>{const p=String(k).split(":");
   if(p[0]==="q"){const[,form,scope,qid]=p;if(!QA[form]||!qid)return;if(syQ.has(k))return;const tgt=form==="gloria"?(QA.gloria[scope]=QA.gloria[scope]||{}):QA[form];
    if(JSON.stringify(tgt[qid]??null)!==JSON.stringify(v??null)){if(v==null)delete tgt[qid];else tgt[qid]=v;changed=true;if(u&&u!==SY.who)by.add(u);}}
+  else if(p[0]==="cfg"&&p[1]==="questionnaire"&&v&&!syQ.has(k)){PQ=v;pSaveMeta();changed=true;}
+  else if(p[0]==="cfg"&&p[1]==="imports"&&Array.isArray(v)&&!syQ.has(k)){PIMP=v;pSaveMeta();changed=true;}
+  else if(p[0]==="cfg"&&p[1]==="review"&&Array.isArray(v)&&!syQ.has(k)){PREV=v;pSaveMeta();changed=true;}
   else if(p[0]==="cfg"&&p[1]==="sweep"&&v&&v.t>SWEEP){SWEEP=v.t;try{localStorage.setItem("kx-sweep",SWEEP);}catch(e){}}
  else if(p[0]==="cfg"&&p[1]==="email"&&v&&!syQ.has(k)){if(JSON.stringify(CFG_EMAIL)!==JSON.stringify(v)){CFG_EMAIL=Object.assign(emDefaults(),v);emSaveLocal();changed=true;if(u&&u!==SY.who)by.add(u);}}
   else if(p[0]==="lead"&&v&&v.id!=null&&LEADS.some(r=>r.id===v.id)){const i=LEADS.findIndex(r=>r.id===v.id);LEADS[i]=v;const c=byId(v.id);if(c){c.dismissed=!!v.dismissed;c.lead=v;}changed=true;}
@@ -1528,15 +1559,15 @@ function syStart(){clearInterval(syTimer);syTimer=setInterval(()=>syPull(false),
 function syFill(){$('syurl').value=SY.url||"";$('sycode').value=SY.code?"••••••••":"";$('sywho').value=SY.who||"";}
 $('syon').onclick=async()=>{const url=$('syurl').value.trim(),code=$('sycode').value.trim(),who=$('sywho').value.trim();
  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){$('symsg').textContent="Paste the Web app URL from Apps Script (it starts with https://script.google.com/).";return;}
- if(!code||code.startsWith("•")){$('symsg').textContent="Enter the team access code.";return;}if(!who){$('symsg').textContent="Add your name so teammates see who changed what.";return;}
+ if(!code||code.startsWith("•")){$('symsg').textContent="Enter your access code.";return;}if(!who){$('symsg').textContent="Add your name so teammates see who changed what.";return;}
  SY={url,code,who,on:false,since:0};$('symsg').textContent="Connecting…";
- try{const j=await syCall({action:"ping"});SY.on=true;sySave();await syPull(true);const mine=syAllLocal();if(mine.length)await syCall({action:"push",user:who,items:mine});SY.since=0;await syPull(true);syStart();syFill();
+ try{const j=await syCall({action:"ping"});SY.on=true;if(j.user){SY.role=j.user.role;SY.legacy=!!j.user.legacy;SY.who=j.user.legacy?who:j.user.name;}SY.v2=j.version===2;sySave();await syPull(true);const mine=syAllLocal();if(mine.length)await syCall({action:"push",user:who,items:mine});SY.since=0;await syPull(true);syStart();syFill();
   $('symsg').textContent=`Connected to "${j.sheet}". Changes now sync with the team.`;syStatus("Synced");}
  catch(e){SY.on=false;sySave();$('symsg').textContent=(e.message&&!/fetch|JSON/i.test(e.message))?e.message:"Couldn't connect. Check the URL, and that the web app is deployed with access set to Anyone.";syStatus("Not connected");}};
 $('synow').onclick=async()=>{await syFlush();await syPull(false);$('symsg').textContent="Synced just now.";};
 $('syoff').onclick=()=>{clearInterval(syTimer);SY={url:"",code:"",who:SY.who,on:false,since:0};sySave();['syurl','sycode','sywho'].forEach(id=>$(id).disabled=false);$('syon').hidden=false;$('synow').hidden=true;$('syoff').hidden=true;syFill();syStatus("Not connected");$('symsg').textContent="Disconnected. Your local copy stays on this device.";};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.on)syPull(false);});
-syFill();if(SY.on&&SY.url&&SY.code){syStart();syStatus("Connecting…");syPull(false);}
+syFill();if(SY.on&&SY.url&&SY.code){syStart();syStatus("Connecting…");syPull(false);syCall({action:"ping"}).then(j=>{if(j.user){SY.role=j.user.role;SY.legacy=!!j.user.legacy;}SY.v2=j.version===2;sySave();if(location.hash.slice(1)==="pipe"||!location.hash)RENDER.pipe&&RENDER.pipe();}).catch(()=>{});}
 
 /* Email settings + inbound applications */
 const emDefaults=()=>({senderName:"Kaskade",replyTo:"",notify:"",autoReply:false,replySubject:"Thanks, {{first_name}}: your Kaskade payment fit review",replyBody:"Hi {{first_name}},\n\nThanks for telling us about {{company}}. Our team will review how you take payments today and get back to you by email.\n\nIf you have questions in the meantime, just reply to this message.\n\nThe Kaskade team",
@@ -1654,12 +1685,13 @@ document.addEventListener('keydown',e=>{const open=!$('pal').hidden;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();open?palClose():palOpen();return;}
  if(!open&&e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();palOpen();return;}
  if(!open)return;if(e.key==="Escape")palClose();else if(e.key==="ArrowDown"){e.preventDefault();palSel=Math.min(palSel+1,palRes.length-1);palRender();}else if(e.key==="ArrowUp"){e.preventDefault();palSel=Math.max(palSel-1,0);palRender();}else if(e.key==="Enter"){e.preventDefault();palGo(palSel);}});
-function route(){let h=location.hash.slice(1);const AL={"":"discovery",home:"discovery",signals:"dsignals",crmsignals:"signals"};h=AL[h]??h;
+function route(){let h=location.hash.slice(1);const AL={"":"pipe",home:"discovery",signals:"dsignals",crmsignals:"signals"};h=AL[h]??h;
  if(h==="search"){history.replaceState(null,"",location.pathname+"#home");h="discovery";setTimeout(palOpen,0);}
- if(isExec()&&h==="discovery")h="exec";
+ if(isExec()&&h==="discovery")h="pipe";
  let v=document.getElementById('v-'+h)&&h!=="profile"&&h!=="cprof"?h:(isExec()?"exec":"discovery");
  const pm=/^m(\d+)$/.exec(h),pc=/^c(\d+)$/.exec(h);if(pc&&byId(+pc[1])){v="cprof";cprof(+pc[1]);}else if(pm&&M[+pm[1]]){v="profile";profile(+pm[1]);}else RENDER[v]&&RENDER[v]();
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+ document.getElementById('demob')?.remove();if(!["pipe","hist","setup","settings","sources","usage","import","inbound"].includes(v)){const b=document.createElement('div');b.id='demob';b.innerHTML='<b>DEMO WORKSPACE.</b> This page mixes fictional sample merchants (Halcyon, Global Gaming Holdings and others) with real leads. None of the sample merchants, numbers or signals are real. For real records only, use <a href="#pipe" style="color:inherit;text-decoration:underline">Pipeline</a>.';document.getElementById('v-'+v)?.prepend(b);}
  const g=GROUP[v]||"home";renderNav(g);renderSub(g,v);
  drawer(false);scrollTo(0,0);}
 addEventListener('hashchange',route);route();
@@ -1679,6 +1711,220 @@ addEventListener('hashchange',route);route();
   const k=key(c),b=h.querySelector('.cbtn'),m=isMin(c,k);c.classList.toggle('min',m);b.setAttribute('aria-expanded',!m);b.setAttribute('aria-label',(m?'Show ':'Hide ')+(h.querySelector('h3')?.textContent||'card'));});};
  document.addEventListener('click',e=>{const b=e.target.closest('.cbtn');if(!b)return;e.stopPropagation();const c=b.closest('.card'),k=key(c);P.min[k]=!isMin(c,k);save();deco();},true);
  addEventListener('hashchange',()=>setTimeout(deco,0));new MutationObserver(()=>{clearTimeout(deco.t);deco.t=setTimeout(deco,30)}).observe(document.querySelector('main'),{childList:true,subtree:true});deco();}
+
+/* =================== Merchant pipeline (real records) · Mode A + Mode B =================== */
+const PSTAGES=["Discovered","Potential Fit","Research Qualified","Insufficient Information","Gloria Review","Gloria Validated","Max Approval","Outreach Approved","Contacted","Interested","Sales Qualified","Activated","Nurture","Rejected"];
+const SYS_ST=["Discovered","Potential Fit","Research Qualified","Insufficient Information"];
+const OWNER={"Gloria Review":"Gloria","Gloria Validated":"Gloria","Max Approval":"Max","Outreach Approved":"Max","Contacted":"Max","Interested":"Max","Sales Qualified":"Max","Activated":"Max","Nurture":"Max","Rejected":"—"};
+const ORDER=s=>PSTAGES.indexOf(s);
+const P_OFAC=["cuba","iran","north korea","syria","crimea","donetsk","luhansk","democratic people's republic of korea"];
+const P_PROHIB=/\b(csam|child sexual|child abuse|money launder|terror financ)/i;
+const P_TIERA=/gambl|casino|betting|sportsbook|igaming|lotter|poker|forex|\bfx\b|cfd|contract for difference|foreign exchange|securities dealing|broker/i,P_GAME=/video game|esport|\bgam(e|es|ing)\b/i,P_PRI=/e-?commerce|travel|digital|subscription|wholesale|hospitality|event|marketplace|saas|software/i;
+const PNORM=s=>String(s||"").toLowerCase().replace(/&/g," and ").replace(/\b(limited|ltd|llc|inc|plc|gmbh|s\.?a\.?|b\.?v\.?|corp(oration)?|holdings?|group|co)\b\.?/g," ").replace(/[^a-z0-9]+/g," ").trim();
+const PDOM=s=>cleanDom(s||"");
+let PCFG={threshold:45,modelApproved:false};let PQ={approved:false};let PIMP=[];let PREV=[];
+try{PIMP=JSON.parse(localStorage.getItem('kx-imp')||'[]');PREV=JSON.parse(localStorage.getItem('kx-rev')||'[]');PQ=JSON.parse(localStorage.getItem('kx-pq')||'{"approved":false}');}catch(e){}
+const pSaveMeta=()=>{try{localStorage.setItem('kx-imp',JSON.stringify(PIMP));localStorage.setItem('kx-rev',JSON.stringify(PREV));localStorage.setItem('kx-pq',JSON.stringify(PQ));}catch(e){}};
+const role=()=>SY.on?(SY.role||"admin"):"admin";
+const pcan=r=>role()==="admin"||role()===r;
+const today=()=>new Date().toISOString().slice(0,10);
+function recs(){return LEADS.filter(r=>r&&r.name&&!r.mergedInto);}
+function lists(t){return recs().filter(r=>r.listType===t);}
+function pStage(r){if(r.stage)return r.stage;if(r.dismissed)return"Rejected";if(r.gloria===true)return"Gloria Review";return"Discovered";}
+
+/* ---- Stage A: eligibility ---- */
+function elig(r){const ex=[],fl=[];const c=cn(r.country||"");
+ if(r.listType&&r.listType!=="historical"&&r.listType!=="lost")ex.push({customer:"Existing customer",active:"Active opportunity",competitor:"Competitor",dnc:"Do-not-contact"}[r.listType]);
+ if(c==="united states"||c==="united states of america")ex.push(`US-registered (${r.countrySource||"source"} country)`);
+ if(P_OFAC.includes(c))ex.push("OFAC-sanctioned jurisdiction (starting list, compliance to confirm)");
+ if(COMP_RX.test([r.name,r.industry,r.domain].join(" ")))ex.push("Competitor (payment provider)");
+ const nn=PNORM(r.name),dd=PDOM(r.domain);
+ recs().forEach(o=>{if(o.id===r.id||!o.listType||o.listType==="historical"||o.listType==="lost")return;if((nn&&PNORM(o.name)===nn)||(dd&&PDOM(o.domain)===dd))ex.push(`Matches ${({customer:"existing customer",active:"active opportunity",competitor:"competitor",dnc:"do-not-contact"})[o.listType]} list`);});
+ (qList(QA.max?.A5?.v)||[]).forEach(x=>{if(!/competitor/i.test(x)&&(PNORM(x)===nn||(dd&&PDOM(x)===dd)))ex.push("On Max's do-not-contact list");});
+ if(P_PROHIB.test([r.industry,r.notes,r.site?.description].join(" ")))ex.push("Prohibited business model");
+ const v=r.gloria?.volume;if(v&&v.amount&&+v.amount<100000&&/confirmed|verified/.test(v.evidence||""))ex.push(`Confirmed volume below USD 100,000 (${v.amount} ${v.currency||""})`);
+ if(!r.country)fl.push("Registration country unknown");
+ if((r.evidence||[]).some(e=>e.field==="eligibility"))fl.push("May serve US customers: ask Max/compliance (not a rejection)");
+ return{status:ex.length?"Excluded":fl.length?"Check":"Eligible",ex:[...new Set(ex)],fl};}
+
+/* ---- Stage B: commercial fit score (preliminary) ---- */
+function pscore(r){const E=r.evidence||[],has=f=>E.filter(e=>e.field===f),D={};const add=(k,max,pts,why,unk)=>{D[k]={max,pts:Math.min(max,pts),why,unk};};
+ const vol=r.gloria?.volume,inb=r.inbound;
+ if(vol&&vol.amount&&vol.evidence&&vol.evidence!=="unknown"){const ok=+vol.amount>=100000,p=vol.evidence==="merchant-confirmed"?25:22;add("volume",25,ok?p:0,[`${vol.amount} ${vol.currency||"USD"}/month · ${vol.evidence}${ok?"":" · below floor"}`],0);}
+ else if(inb&&inb.volume){const hi=/500|1m|million|\b[1-9]\d{2},?000/i.test(inb.volume)&&!/^0|under|<|less/i.test(inb.volume);add("volume",25,hi?15:6,[`Self-reported in questionnaire: ${inb.volume} (merchant-reported, not verified)`],0);}
+ else add("volume",25,0,[],1);
+ let p=0,w=[];if(has("product").length){p+=8;w.push(...has("product").map(e=>e.claim));}if(P_TIERA.test(r.industry||"")){p+=6;w.push("iGaming/Forex: Max says these merchants connect through a platform that integrates with Kaskade by API (INFERENCE)");}if(has("integration").length){p+=6;w.push(...has("integration").map(e=>e.claim));}if(/crypto|ramp|stablecoin|usdt|usdc/i.test(r.gloria?.need||"")){p+=8;w.push("Gloria: merchant-stated crypto need");}if(inb&&/yes|accept|interested/i.test(inb.crypto||"")){p+=4;w.push(`Questionnaire: crypto ${inb.crypto}`);}
+ add("product",20,p,w,!w.length);
+ p=0;w=[];if(r.gloria?.need){p+=14;w.push("Gloria call: "+r.gloria.need);}if(inb?.challenges){p+=10;w.push("Questionnaire: "+inb.challenges);}const nd=has("need");if(nd.length){p+=Math.min(6,nd.length*3);w.push(...nd.map(e=>e.claim));}
+ add("need",20,p,w,!w.length);
+ const ind=[r.industry,r.preset].join(" ");p=P_TIERA.test(ind)?15:P_GAME.test(ind)?11:P_PRI.test(ind)?8:r.industry?3:0;add("industry",15,p,r.industry?[`Industry: ${r.industry}`]:[],!r.industry);
+ p=0;w=[];E.filter(e=>e.field==="legitimacy"||e.field==="industry").forEach(e=>{p+=e.label==="VERIFIED FACT"?6:e.field==="legitimacy"?3:2;w.push(e.claim);});if(r.site&&!r.site.blocked)p+=1;
+ add("legit",10,p,w,!w.length);
+ p=0;w=[];if(r.gloria?.dm&&r.gloria?.dmRole){p=10;w.push(`${r.gloria.dm}, ${r.gloria.dmRole} (from Gloria's call)`);}else if(r.contact&&r.role){p=6;w.push(`${r.contact}, ${r.role} (${r.file==="Kaskade apply page"?"questionnaire":"Max's contacts"})`);}else if(r.historical){p=4;w.push("Known through Max's historical contacts");}
+ add("dm",10,p,w,!w.length);
+ const tot=Object.values(D).reduce((a,d)=>a+d.pts,0),ev=Object.values(D).filter(d=>!d.unk).length,strongVol=vol&&/confirmed|verified/.test(vol.evidence||"");
+ const conf=strongVol&&ev>=5?"High":ev>=3?"Medium":"Low";
+ const blockers=[];if(D.volume.unk)blockers.push("Volume UNKNOWN: not counted as a hot lead");if(D.dm.unk)blockers.push("No decision-maker identified");
+ return{tot,D,conf,blockers,unknown:Object.entries(D).filter(([k,d])=>d.unk).map(([k])=>DIML[k])};}
+const DIML={volume:"Processing volume",product:"Kaskade product & integration fit",need:"Payment need",industry:"Industry & model",legit:"Legitimacy & licensing",dm:"Decision-maker access"};
+
+/* ---- stage changes (server re-checks the role) ---- */
+function pSetStage(r,stage,extra={}){const prev=pStage(r);r.stages=r.stages||[{stage:prev,at:r.added||today(),by:"Earlier",role:"system"}];
+ r.stages.push({stage,at:new Date().toISOString(),by:extra.by||SY.who||"Unknown",role:extra.role||role(),note:extra.note||"",reason:extra.reason||""});r.stage=stage;r.owner=OWNER[stage]||"Nae";if(extra.reason)r.rejection=extra.reason;
+ pPersist(r);}
+function pPersist(r){leadsSave();syQueue(`lead:${r.id}`,r);}
+function autoStage(r){const s=pStage(r);if(!SYS_ST.includes(s)&&!(s==="Rejected"&&r.autoRejected))return;const e=elig(r),sc=pscore(r);let t;
+ if(e.status==="Excluded")t="Rejected";else if(!r.domain&&!(r.evidence||[]).length&&!r.inbound)t="Insufficient Information";else if(r.lastResearched&&sc.tot>=PCFG.threshold)t="Research Qualified";else if(P_TIERA.test(r.industry||"")||P_GAME.test(r.industry||"")||P_PRI.test(r.industry||""))t="Potential Fit";else t="Discovered";
+ if(t!==s){r.autoRejected=t==="Rejected";pSetStage(r,t,{by:"System",role:"system",reason:t==="Rejected"?"Excluded: "+e.ex.join("; "):""});}}
+
+/* ---- dashboard ---- */
+let PTAB="queue",PRUNS=null;
+const reached=(r,s)=>(r.stages||[]).some(x=>x.stage===s)||pStage(r)===s;
+function pipe(){const R=recs();R.forEach(autoStage);const E=R.filter(r=>elig(r).status==="Excluded");
+ const imp=PIMP.reduce((a,b)=>a+(b.rows||0),0),dups=PIMP.reduce((a,b)=>a+(b.exact||0)+(b.probable||0),0);
+ const C=[["Total imported",imp],["Unique companies",R.length],["Duplicates found",dups],["Excluded",E.length],["Discovered (public)",R.filter(r=>r.file==="Live search").length],["Research qualified",R.filter(r=>reached(r,"Research Qualified")).length],["Gloria validated",R.filter(r=>reached(r,"Gloria Validated")).length],["Max approved",R.filter(r=>reached(r,"Outreach Approved")).length],["Interested",R.filter(r=>reached(r,"Interested")).length],["Sales qualified",R.filter(r=>reached(r,"Sales Qualified")).length],["Activated",R.filter(r=>reached(r,"Activated")).length]];
+ $('pcount').innerHTML=C.map(([l,n])=>`<div class="card pc"><b>${n}</b><span>${l}</span></div>`).join('');
+ const legacy=SY.on&&!SY.v2;$('pstat').innerHTML=!SY.on?`<b>Not connected.</b> Records are stored privately in the team Google Sheet. Connect under Questionnaire → Team sync with your personal access code. <span class="mut">Without it, nothing here is shared or saved for the team.</span>`:
+  `Signed in as <b>${esc(SY.who)}</b> · role <b>${esc(role())}</b>${legacy?` · <span style="color:var(--amb,#f0b35a)">Backend update pending: roles, the daily schedule and run history are NOT active until the new backend version is deployed.</span>`:SY.legacy?` · <span class="mut">Using the shared team code (admin). Switch to your personal code.</span>`:""}`;
+ pTabs();pList();pExp();pHealth(R);pRuns();pQ();}
+function pTabs(){const R=recs(),q=s=>R.filter(r=>pStage(r)===s).length;
+ const T=[["queue","Research qualified",q("Research Qualified")],["fit","Potential fit",q("Potential Fit")+q("Discovered")],["gloria","Gloria review",q("Gloria Review")+q("Gloria Validated")],["max","Max approval",q("Max Approval")],["sales","Outreach & sales",R.filter(r=>ORDER(pStage(r))>=ORDER("Outreach Approved")&&!["Rejected","Nurture"].includes(pStage(r))).length],["warm","Warm (Max's contacts)",R.filter(r=>r.historical&&r.sources?.length>1).length],["info","Insufficient info",q("Insufficient Information")],["rej","Rejected & excluded",q("Rejected")+q("Nurture")]];
+ $('ptabs').innerHTML=T.map(([k,l,n])=>`<button class="btn sm ${PTAB===k?"":"sec"}" data-pt="${k}">${l} (${n})</button>`).join('');}
+function pRows(){const R=recs(),f=$('pq').value.trim().toLowerCase();const m={queue:r=>pStage(r)==="Research Qualified",fit:r=>["Potential Fit","Discovered"].includes(pStage(r)),gloria:r=>["Gloria Review","Gloria Validated"].includes(pStage(r)),max:r=>pStage(r)==="Max Approval",sales:r=>ORDER(pStage(r))>=ORDER("Outreach Approved")&&!["Rejected","Nurture"].includes(pStage(r)),warm:r=>r.historical&&r.sources?.length>1,info:r=>pStage(r)==="Insufficient Information",rej:r=>["Rejected","Nurture"].includes(pStage(r))}[PTAB];
+ return R.filter(m).filter(r=>!f||[r.name,r.country,r.domain].join(" ").toLowerCase().includes(f)).map(r=>({r,s:pscore(r),e:elig(r)})).sort((a,b)=>b.s.tot-a.s.tot);}
+function pList(){const V=pRows();$('plist').innerHTML=V.length?`<table class="ptab"><thead><tr><th>Merchant</th><th>Stage</th><th>Score*</th><th>Confidence</th><th>Eligibility</th><th>Owner</th><th>Last researched</th></tr></thead><tbody>${V.slice(0,200).map(({r,s,e})=>`<tr data-lp="${r.id}" tabindex="0"><td><b>${esc(r.name)}</b><br><span class="mut" style="font-size:12px">${esc([r.industry,r.country,r.domain].filter(Boolean).join(" · "))}</span></td><td>${esc(pStage(r))}</td><td><b>${s.tot}</b>/100</td><td>${s.conf}</td><td>${e.status==="Excluded"?`<span style="color:#ef7d7d">Excluded</span>`:e.status==="Check"?"Check":"Eligible"}</td><td>${esc(r.owner||OWNER[pStage(r)]||"Nae")}</td><td>${esc(r.lastResearched||"Not yet")}</td></tr>`).join('')}</tbody></table><p class="mut" style="font-size:12px">* Preliminary score: Max hasn't approved the scoring model yet. Unknown evidence scores zero.</p>`:`<p class="mut">No records here yet.${PTAB==="queue"?" Run discovery, or wait for the daily run.":""}</p>`;}
+function pHealth(R){const res=R.filter(r=>r.file==="Live search");const cov=res.length?Math.round(100*res.filter(r=>r.lastResearched).length/res.length):0;
+ const miss={};R.filter(r=>!r.listType||r.listType==="historical").forEach(r=>pscore(r).unknown.forEach(u=>miss[u]=(miss[u]||0)+1));
+ const rej={};R.filter(r=>pStage(r)==="Rejected").forEach(r=>{const k=(r.rejection||"No reason recorded").replace(/^Excluded: /,"").split(";")[0];rej[k]=(rej[k]||0)+1;});
+ const wk=Date.now()-7*864e5,inW=s=>R.filter(r=>(r.stages||[]).some(x=>x.stage===s&&new Date(x.at).getTime()>wk)).length;const w=[inW("Discovered"),inW("Research Qualified"),inW("Gloria Validated"),inW("Outreach Approved")];
+ $('phealth').innerHTML=`<p><b>Research coverage:</b> ${cov}% of discovered companies have had their website checked.</p><p><b>Missing evidence:</b> ${Object.entries(miss).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} ${n}`).join(" · ")||"none"}</p><p><b>Rejection reasons:</b> ${Object.entries(rej).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>`${esc(k)} (${n})`).join(" · ")||"none yet"}</p><p><b>Last 7 days:</b> ${w[0]} discovered → ${w[1]} research qualified (${w[0]?Math.round(100*w[1]/w[0]):0}%) → ${w[2]} Gloria validated → ${w[3]} Max approved</p>`;}
+async function pRuns(force){if(!SY.on){$('pruns').innerHTML='<p class="mut">Not connected: run history lives in the team sheet.</p>';$('pconn').textContent="";return;}
+ if(PRUNS&&!force){pRunsDraw();return;}
+ try{const j=await syCall({action:"runs"});if(!j.ok)throw new Error(j.error);PRUNS=j;SY.v2=true;}catch(e){PRUNS={err:/unknown action/.test(e.message)?"NOT CONNECTED: the backend is still the old version, so there is no server-side run history or daily schedule yet.":"Couldn't load run history: "+e.message};}pRunsDraw();}
+function pRunsDraw(){const j=PRUNS||{};if(j.err){$('pruns').innerHTML=`<p style="color:var(--amb,#f0b35a)">${esc(j.err)}</p>`;$('pconn').textContent="";return;}
+ const c=j.connectors||{};$('pconn').innerHTML=Object.entries({wikidata:"Wikidata",ch:"Companies House",website:"Websites",schedule:"Daily run"}).map(([k,l])=>`${l}: <b style="color:${/^(CONNECTED|SCHEDULED)/.test(c[k]?.status)?"var(--tq)":"#ef7d7d"}">${esc(c[k]?.status||"?")}</b>`).join(" · ");
+ const R=j.runs||[];const lastOk={};R.forEach(x=>{if(x.status==="OK"&&!lastOk[x.source])lastOk[x.source]=x.started;});
+ $('pruns').innerHTML=R.length?`<p class="mut" style="font-size:12px;margin:0 0 6px">Last success: ${Object.entries(lastOk).map(([k,v])=>`${esc(k)} ${esc(String(v).slice(0,16).replace("T"," "))}`).join(" · ")}</p><table class="ptab"><thead><tr><th>When</th><th>Trigger</th><th>Source</th><th>Search</th><th>Status</th><th>Found</th><th>Added</th><th>Excluded</th><th>Duplicates</th><th>Error</th></tr></thead><tbody>${R.slice(0,30).map(x=>`<tr><td>${esc(String(x.started).slice(0,16).replace("T"," "))}</td><td>${esc(x.trigger)}</td><td>${esc(x.source)}</td><td>${esc(x.preset)}</td><td style="color:${x.status==="OK"?"var(--tq)":"#ef7d7d"}">${esc(x.status)}</td><td>${x.found}</td><td>${x.added}</td><td>${x.excluded}</td><td>${x.duplicates}</td><td class="mut">${esc(x.error||"")}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">No discovery runs recorded yet.</p>';}
+async function pDiscover(){if(!SY.on){toast("Connect Team sync first.");return;}if(!pcan("max")){toast("Only Max or an administrator can start discovery.");return;}
+ const b=$('pdisc');b.disabled=true;$('pdiscst').textContent="Running on the server… this can take 1–3 minutes.";
+ try{const j=await syCall({action:"discover"});if(!j.ok)throw new Error(j.error);$('pdiscst').textContent=`Done: ${j.added} new, ${j.excluded} excluded, ${j.duplicates} duplicates, ${j.checked} websites researched${j.failures.length?` · failures: ${j.failures.join("; ")}`:""}.`;await syPull(true);PRUNS=null;}
+ catch(e){$('pdiscst').textContent=/unknown action/.test(e.message)?"NOT CONNECTED: the backend needs the new version deployed before server discovery can run. The older in-browser search under Discovery Engine still works.":e.message;}finally{b.disabled=false;pipe();}}
+
+/* ---- merchant profile + Gloria / Max actions ---- */
+const LBL={"VERIFIED FACT":"#2fd3a0","CREDIBLE INDICATION":"#7fb3ff","INFERENCE":"#f0b35a","UNKNOWN":"#9aa3b2","CONFLICTING INFORMATION":"#ef7d7d"};
+function lp(id){const r=recs().find(x=>x.id===id);if(!r)return;const s=pscore(r),e=elig(r),st=pStage(r),g=r.gloria&&typeof r.gloria==="object"?r.gloria:{},mx=r.max||{};
+ const ev=(r.evidence||[]).slice().reverse();
+ $('lpbody').innerHTML=`<h2>${esc(r.name)}</h2><p class="mut" style="margin:2px 0 10px">${esc([r.industry,r.country&&`${r.country} (${r.countrySource||"source"})`,r.domain].filter(Boolean).join(" · "))}${r.domain?` · <a href="https://${esc(r.domain)}" target="_blank" rel="noopener">website</a>`:""}</p>
+ <p><b>Stage:</b> ${esc(st)} · <b>Owner:</b> ${esc(r.owner||OWNER[st]||"Nae")} · <b>Discovered:</b> ${esc(r.discovered||r.added||"")} · <b>Last researched:</b> ${esc(r.lastResearched||"not yet")}</p>
+ <div class="card" style="margin:10px 0"><h3>Stage A · Eligibility: ${e.status}</h3>${e.ex.map(x=>`<p style="color:#ef7d7d;margin:4px 0">✕ ${esc(x)}</p>`).join("")}${e.fl.map(x=>`<p style="color:var(--amb,#f0b35a);margin:4px 0">? ${esc(x)}</p>`).join("")}${!e.ex.length&&!e.fl.length?'<p class="mut">No exclusion found.</p>':""}</div>
+ <div class="card" style="margin:10px 0"><h3>Stage B · Fit score ${s.tot}/100 · confidence ${s.conf} <span class="vtag">Preliminary</span></h3>
+ <table class="ptab">${Object.entries(s.D).map(([k,d])=>`<tr><td>${DIML[k]}</td><td><b>${d.pts}</b>/${d.max}</td><td style="font-size:13px">${d.unk?'<span class="mut">UNKNOWN: no evidence yet</span>':d.why.map(esc).join("<br>")}</td></tr>`).join("")}</table>
+ ${s.blockers.length?`<p style="color:var(--amb,#f0b35a);margin:6px 0 0">Blockers: ${s.blockers.map(esc).join(" · ")}</p>`:""}</div>
+ <div class="card" style="margin:10px 0"><h3>Evidence</h3>${ev.length?ev.map(x=>`<p style="margin:6px 0;font-size:13px"><span style="color:${LBL[x.label]||"#9aa3b2"};font-weight:700">${esc(x.label)}</span> · ${esc(x.claim)} <span class="mut">· ${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">source</a> · `:""}${esc(x.date||"")}</span></p>`).join(""):'<p class="mut">No evidence recorded yet.</p>'}
+ <p class="mut" style="font-size:12px">Sources: ${(r.sources||[{name:r.source,url:r.sourceUrl,date:r.added}]).map(x=>`${esc(x.name||"")}${x.batch?` (batch ${esc(x.batch)})`:""} ${esc(x.date||"")}`).join(" · ")}</p>
+ ${r.domain&&SY.on?`<button class="btn sm sec" id="lpsite">Research website again</button>`:""}</div>
+ <div class="card" style="margin:10px 0"><h3>Gloria · qualification call</h3>${pcan("gloria")?`
+ <div class="fgrid"><label>Call date<input type="date" id="g_date" value="${esc(g.date||today())}"></label><label>Monthly volume<input id="g_amt" inputmode="numeric" value="${esc(g.volume?.amount||"")}" placeholder="e.g. 250000"></label><label>Currency<input id="g_cur" value="${esc(g.volume?.currency||"USD")}"></label>
+ <label>Volume evidence<select id="g_vev">${["unknown","merchant-confirmed","source-verified"].map(x=>`<option ${g.volume?.evidence===x?"selected":""}>${x}</option>`).join("")}</select></label><label>Decision-maker<input id="g_dm" value="${esc(g.dm||"")}"></label><label>Their role<input id="g_dmr" value="${esc(g.dmRole||"")}"></label></div>
+ <label>Payment needs and problems (what the merchant said)<textarea id="g_need" rows="2">${esc(g.need||"")}</textarea></label>
+ <div class="fgrid"><label>Outcome<select id="g_out">${["","Interested","Not interested","Follow-up","Validated","Rejected"].map(x=>`<option ${g.outcome===x?"selected":""}>${x}</option>`).join("")}</select></label><label>Next action<input id="g_next" value="${esc(g.next||"")}"></label><label>Rejection reason<input id="g_rej" value="${esc(g.reason||"")}"></label></div>
+ <label>Notes<textarea id="g_notes" rows="2">${esc(g.notes||"")}</textarea></label>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="g_save">Save call</button>${st==="Gloria Validated"?`<button class="btn sec" id="g_tomax">Send to Max for approval</button>`:""}${SYS_ST.includes(st)?`<button class="btn sec" id="g_take">Start Gloria review</button>`:""}</div>`:`<p class="mut">${g.outcome?`Outcome: ${esc(g.outcome)} · ${esc(g.need||"")}`:"Gloria hasn't recorded a call yet."}</p>`}</div>
+ <div class="card" style="margin:10px 0"><h3>Max · approval and progress</h3>${pcan("max")?`
+ <label>Commercial notes (private, team sheet only)<textarea id="m_notes" rows="2">${esc(mx.notes||"")}</textarea></label>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${["Max Approval","Gloria Validated"].includes(st)?`<button class="btn" id="m_ok">Approve outreach</button><button class="btn sec" id="m_no">Reject</button>`:""}
+ ${ORDER(st)>=ORDER("Outreach Approved")&&st!=="Rejected"?`<select id="m_prog">${["Contacted","Interested","Sales Qualified","Activated","Nurture"].map(x=>`<option ${st===x?"selected":""}>${x}</option>`).join("")}</select><button class="btn sec" id="m_set">Update progress</button>`:""}<button class="btn sec" id="m_save">Save notes</button></div>`:`<p class="mut">${mx.approval?`Max: ${esc(mx.approval)}`:"Waiting for Max."}</p>`}</div>
+ ${PQ.approved&&ORDER(st)>=ORDER("Outreach Approved")&&st!=="Rejected"?`<button class="btn sec" id="lppre">Copy pre-call questionnaire link</button>`:""}
+ <details style="margin-top:10px"><summary>Stage history</summary>${(r.stages||[]).map(x=>`<p style="font-size:13px;margin:4px 0">${esc(String(x.at).slice(0,16).replace("T"," "))} · <b>${esc(x.stage)}</b> · ${esc(x.by)} (${esc(x.role||"")})${x.reason?` · ${esc(x.reason)}`:""}${x.note?` · ${esc(x.note)}`:""}</p>`).join("")||'<p class="mut">None</p>'}</details>`;
+ $('lpm').hidden=false;const on=(id,f)=>{const el=$(id);if(el)el.onclick=f;};
+ on('g_take',()=>{pSetStage(r,"Gloria Review");lp(id);pipe();});
+ on('g_save',()=>{const n={date:$('g_date').value,volume:{amount:$('g_amt').value.replace(/[^\d.]/g,""),currency:$('g_cur').value.trim()||"USD",evidence:$('g_vev').value},dm:$('g_dm').value.trim(),dmRole:$('g_dmr').value.trim(),need:$('g_need').value.trim(),outcome:$('g_out').value,next:$('g_next').value.trim(),reason:$('g_rej').value.trim(),notes:$('g_notes').value.trim(),by:SY.who,at:new Date().toISOString()};
+  if(["Rejected","Not interested"].includes(n.outcome)&&!n.reason){toast("Add a rejection reason.");return;}
+  r.gloria=n;r.evidence=r.evidence||[];if(n.volume.amount&&n.volume.evidence!=="unknown")r.evidence.push({field:"volume",claim:`Monthly volume ${n.volume.amount} ${n.volume.currency} (${n.volume.evidence}, Gloria's call ${n.date})`,label:n.volume.evidence==="source-verified"?"VERIFIED FACT":"CREDIBLE INDICATION",url:"",date:n.date});
+  const to=n.outcome==="Validated"?"Gloria Validated":["Rejected","Not interested"].includes(n.outcome)?"Rejected":ORDER(pStage(r))<ORDER("Gloria Review")?"Gloria Review":pStage(r);
+  if(to!==pStage(r))pSetStage(r,to,{reason:to==="Rejected"?`Gloria: ${n.outcome} · ${n.reason}`:"",note:n.next});else pPersist(r);toast("Saved.");lp(id);pipe();});
+ on('g_tomax',()=>{pSetStage(r,"Max Approval",{note:"Sent by Gloria"});lp(id);pipe();});
+ on('m_ok',()=>{r.max={...mx,approval:"Approved",notes:$('m_notes').value,at:new Date().toISOString(),by:SY.who};pSetStage(r,"Outreach Approved");lp(id);pipe();});
+ on('m_no',()=>{const why=$('m_notes').value.trim();if(!why){toast("Write the reason in the notes box first.");return;}r.max={...mx,approval:"Rejected",notes:why,at:new Date().toISOString(),by:SY.who};pSetStage(r,"Rejected",{reason:"Max: "+why});lp(id);pipe();});
+ on('m_set',()=>{pSetStage(r,$('m_prog').value);lp(id);pipe();});
+ on('m_save',()=>{r.max={...mx,notes:$('m_notes').value};pPersist(r);toast("Saved.");});
+ on('lpsite',async()=>{const b=$('lpsite');b.disabled=true;b.textContent="Researching…";try{const j=await syCall({action:"research",source:"site",q:r.domain}),w=(j.results||[])[0];if(!w)throw new Error("No result");pApplySite(r,w);pSetStage(r,pStage(r),{by:"Website research",role:"system"});autoStage(r);}catch(e){toast(e.message);}lp(id);pipe();});
+ on('lppre',async()=>{const u=`${location.origin}/apply/?company=${encodeURIComponent(r.name)}${r.domain?"&website="+encodeURIComponent(r.domain):""}&mid=${r.id}&ref=${encodeURIComponent(SY.who||"")}`;try{await navigator.clipboard.writeText(u);toast("Link copied. Send it yourself; nothing was sent.");}catch(e){prompt("Copy this link",u);}});}
+function pApplySite(r,w){const d=today(),u="https://"+r.domain+"/";r.lastResearched=d;r.evidence=r.evidence||[];if(w.blocked){r.evidence.push({field:"website",claim:w.note,label:"UNKNOWN",url:u,date:d});return;}r.site=w;
+ if(w.title||w.description)r.evidence.push({field:"business",claim:"Website describes itself as: "+(w.title+(w.description?" — "+w.description:"")).slice(0,260),label:"CREDIBLE INDICATION",url:u,date:d});
+ if(w.licences?.length)r.evidence.push({field:"legitimacy",claim:"Licences named on the website: "+w.licences.join(", ")+" (not checked against the regulator)",label:"CREDIBLE INDICATION",url:u,date:d});
+ if(w.crypto?.length)r.evidence.push({field:"product",claim:"Website mentions "+w.crypto.join(", "),label:"CREDIBLE INDICATION",url:u,date:d});
+ if(w.payments?.length)r.evidence.push({field:"need",claim:"Payment methods named: "+w.payments.join(", "),label:"CREDIBLE INDICATION",url:u,date:d});
+ if(w.platforms?.length)r.evidence.push({field:"integration",claim:"Platform/API terms on website: "+w.platforms.join(", "),label:"INFERENCE",url:u,date:d});
+ (w.signals||[]).forEach(sg=>r.evidence.push({field:/payment/i.test(sg)?"need":"signal",claim:sg,label:"INFERENCE",url:u,date:d}));
+ if(w.usCustomers)r.evidence.push({field:"eligibility",claim:"Website mentions the United States: check whether US customers are served",label:"INFERENCE",url:u,date:d});}
+
+/* ---- Excel exports ---- */
+const XCOLS=["merchant_id","company_name","website","domain","country","industry","business_model","monthly_volume","volume_currency","volume_evidence","crypto_use_case","payment_need","supported_product_fit","integration_fit","eligibility_status","match_score","confidence","evidence_summary","source_urls","discovery_date","last_researched","lead_stage","gloria_owner","gloria_outcome","max_approval","decision_maker","next_action","rejection_reason","notes"];
+function xrow(r){const s=pscore(r),e=elig(r),g=r.gloria&&typeof r.gloria==="object"?r.gloria:{},E=r.evidence||[];
+ return{merchant_id:r.id,company_name:r.name,website:r.domain?"https://"+r.domain:"",domain:r.domain||"",country:r.country||"",industry:r.industry||"",business_model:(E.find(x=>x.field==="business")?.claim||"").replace(/^Website describes itself as: /,""),monthly_volume:g.volume?.amount||r.inbound?.volume||"",volume_currency:g.volume?.currency||r.inbound?.volumeCurrency||"",volume_evidence:g.volume?.evidence&&g.volume.amount?g.volume.evidence:r.inbound?.volume?"merchant-reported (questionnaire)":"UNKNOWN",
+  crypto_use_case:E.filter(x=>x.field==="product").map(x=>x.claim).join("; ")||"UNKNOWN",payment_need:g.need||r.inbound?.challenges||E.filter(x=>x.field==="need").map(x=>x.claim).join("; ")||"UNKNOWN",supported_product_fit:`${s.D.product.pts}/20`,integration_fit:E.filter(x=>x.field==="integration").map(x=>x.claim).join("; ")||(P_TIERA.test(r.industry||"")?"Platform API (inference)":"UNKNOWN"),
+  eligibility_status:e.status+(e.ex.length?": "+e.ex.join("; "):e.fl.length?": "+e.fl.join("; "):""),match_score:s.tot,confidence:s.conf,evidence_summary:E.map(x=>`[${x.label}] ${x.claim}`).join(" | ").slice(0,3000),source_urls:[...new Set([...(r.sources||[]).map(x=>x.url),...E.map(x=>x.url)].filter(Boolean))].join(" "),
+  discovery_date:r.discovered||r.added||"",last_researched:r.lastResearched||"",lead_stage:pStage(r),gloria_owner:["Gloria Review","Gloria Validated"].includes(pStage(r))||g.outcome?"Gloria":"",gloria_outcome:g.outcome||"",max_approval:r.max?.approval||"",decision_maker:g.dm?`${g.dm} (${g.dmRole||""})`:r.contact?`${r.contact} (${r.role||""})`:"",next_action:g.next||"",rejection_reason:r.rejection||g.reason||"",notes:[typeof r.notes==="string"?r.notes:"",g.notes].filter(Boolean).join(" | ")};}
+const XSETS=[["All leads",r=>true],["Research qualified",r=>pStage(r)==="Research Qualified"],["Gloria's review queue",r=>["Gloria Review","Gloria Validated"].includes(pStage(r))],["Max's approval queue",r=>pStage(r)==="Max Approval"],["Approved for outreach",r=>ORDER(pStage(r))>=ORDER("Outreach Approved")&&!["Rejected","Nurture"].includes(pStage(r))],["Rejected and excluded",r=>pStage(r)==="Rejected"||elig(r).status==="Excluded"],["Weekly results",r=>(r.stages||[]).some(x=>Date.now()-new Date(x.at).getTime()<7*864e5)]];
+function pExp(){$('pexp').innerHTML=XSETS.map(([l],i)=>`<button class="btn sm sec" data-px="${i}">${l}</button>`).join('');}
+async function pExport(i){const[l,f]=XSETS[i];const rows=recs().filter(f).map(xrow);try{await loadXLSX();}catch(e){toast(e.message);return;}
+ const ws=XLSX.utils.json_to_sheet(rows,{header:XCOLS});const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Leads");XLSX.writeFile(wb,`Kaskade ${l} ${today()}.xlsx`);
+ syQueue(`cfg:exportlog`,{at:new Date().toISOString(),by:SY.who,what:l,rows:rows.length});toast(`${rows.length} rows exported.`);}
+
+/* ---- questionnaire approval ---- */
+function pQ(){$('pqst').textContent=PQ.approved?`Approved by ${PQ.by||"Max"} ${String(PQ.at||"").slice(0,10)}`:"Closed · awaiting Max";
+ $('pqbox').innerHTML=`<p style="font-size:13px"><a href="apply/?preview=1" target="_blank" rel="noopener">Preview the questionnaire</a> (preview mode can't submit).</p>${pcan("max")?`<div class="fgrid"><label>Reply-to email shown to merchants<input id="pq_reply" value="${esc(PQ.reply||"")}"></label><label>Privacy contact or policy link<input id="pq_priv" value="${esc(PQ.privacy||"")}"></label></div><button class="btn ${PQ.approved?"sec":""}" id="pq_go">${PQ.approved?"Close the questionnaire":"Max: approve and open the questionnaire"}</button>`:'<p class="mut">Only Max can approve it.</p>'}`;
+ const b=$('pq_go');if(b)b.onclick=()=>{if(!PQ.approved&&(!$('pq_reply').value.trim()||!$('pq_priv').value.trim())){toast("Add the reply-to email and privacy contact first.");return;}PQ={approved:!PQ.approved,reply:$('pq_reply').value.trim(),privacy:$('pq_priv').value.trim(),by:SY.who,at:new Date().toISOString()};pSaveMeta();syQueue('cfg:questionnaire',PQ);pQ();};}
+
+/* ---- Mode B: historical contact import ---- */
+const HF=[["company_name","Company",/company|organi[sz]ation|account|business|firm|^name$/i],["website","Website or domain",/web|site|domain|url/i],["country","Country",/country|jurisdiction|registered/i],["industry","Industry",/industry|sector|vertical|category/i],["contact_name","Contact name",/contact|person|full ?name|first|owner/i],["contact_role","Contact role",/role|title|position/i],["date","Date",/date|created|last|when/i],["status","Status / stage",/status|stage/i],["notes","Notes",/note|comment|description|message/i]];
+let HROWS=null,HHEAD=[],HFILE=null,HHASH="";
+function pParseCSV(t){const R=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=ch;}else if(ch==='"')q=true;else if(ch===','||ch===';'&&!t.includes(',')){row.push(f);f="";}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);R.push(row);row=[];f="";}else f+=ch;}if(f||row.length){row.push(f);R.push(row);}return R.filter(r=>r.some(c=>String(c).trim()));}
+async function hRead(file){const ext=(file.name.split('.').pop()||"").toLowerCase();let R;const buf=await file.arrayBuffer();
+ HHASH=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf))).slice(0,12).map(b=>b.toString(16).padStart(2,"0")).join("");
+ if(ext==="csv"||ext==="txt")R=pParseCSV(new TextDecoder().decode(buf));else{await loadXLSX();const wb=XLSX.read(buf,{type:"array"});R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""});}
+ if(!R.length)throw new Error("The file is empty.");HHEAD=R[0].map(h=>String(h).trim());HROWS=R.slice(1);HFILE=file.name;hMap();}
+function hMap(){const used=new Set();const auto=HF.map(([k,l,rx])=>{const i=HHEAD.findIndex((h,j)=>!used.has(j)&&rx.test(h));if(i>=0)used.add(i);return i;});
+ const dupe=PIMP.find(b=>b.hash===HHASH);
+ $('hmap').innerHTML=`<p><b>${esc(HFILE)}</b> · ${HROWS.length} rows · ${HHEAD.length} columns${dupe?` · <span style="color:var(--amb,#f0b35a)">This exact file was already imported on ${esc(dupe.at.slice(0,10))} (batch ${esc(dupe.id)}). Importing again will be blocked unless you tick the box below.</span>`:""}</p>
+ <p class="mut" style="font-size:13px">Check which column holds each field. Company or website is required.</p><div class="fgrid">${HF.map(([k,l],n)=>`<label>${l}<select data-hf="${k}"><option value="-1">— not in file —</option>${HHEAD.map((h,i)=>`<option value="${i}" ${auto[n]===i?"selected":""}>${esc(h||"Column "+(i+1))}</option>`).join("")}</select></label>`).join("")}</div>
+ ${dupe?`<label style="flex-direction:row;gap:6px;align-items:center;display:flex"><input type="checkbox" id="hagain" style="width:auto"> Import this file again anyway</label>`:""}<button class="btn" id="hgo" style="margin-top:10px">Validate and import</button><div id="hrep" style="margin-top:10px"></div>`;
+ $('hgo').onclick=hImport;}
+function sim(a,b,ca,cb){const x=PNORM(a),y=PNORM(b);if(!x||!y)return 0;const bg=t=>{const c=t.replace(/ /g,""),m=new Map();for(let i=0;i<c.length-1;i++){const k=c.slice(i,i+2);m.set(k,(m.get(k)||0)+1);}return[m,Math.max(1,c.length-1)];};const[M1,n1]=bg(x),[M2,n2]=bg(y);let o=0;M1.forEach((v,k)=>{o+=Math.min(v,M2.get(k)||0);});const dice=2*o/(n1+n2);
+ const f1=x.split(" ")[0],f2=y.split(" ")[0],sameFirst=f1.length>3&&(f1===f2||f1.startsWith(f2)||f2.startsWith(f1))&&(!ca||!cb||cn(ca)===cn(cb));return Math.max(dice,sameFirst?0.7:0);}
+function hImport(){const dupe=PIMP.find(b=>b.hash===HHASH);if(dupe&&!$('hagain')?.checked){toast("This file was already imported. Tick the box to import it again.");return;}
+ const M={};document.querySelectorAll('[data-hf]').forEach(s=>M[s.dataset.hf]=+s.value);if(M.company_name<0&&M.website<0){toast("Choose the company or website column.");return;}
+ const type=$('htype').value,src=$('hsrc').value,bid="B"+Date.now().toString(36).toUpperCase(),d=today();const rep={id:bid,at:new Date().toISOString(),by:SY.who||"",file:HFILE,hash:HHASH,type,source:src,rows:HROWS.length,valid:0,invalid:0,created:0,exact:0,probable:0,crossMatched:0,lines:[]};
+ const get=(row,k)=>M[k]>=0?String(row[M[k]]??"").trim():"";
+ HROWS.forEach((row,i)=>{const o={};HHEAD.forEach((h,j)=>o[h||"col"+j]=row[j]);const name=get(row,"company_name"),dom=PDOM(get(row,"website"));
+  if(!name&&!dom){rep.invalid++;rep.lines.push([i+2,"Invalid","No company or website",""]);return;}rep.valid++;
+  const nm=name||dom,nn=PNORM(nm);const R=recs();
+  const exact=R.find(x=>(dom&&PDOM(x.domain)===dom)||(nn&&PNORM(x.name)===nn&&(!x.country||!get(row,"country")||cn(x.country)===cn(get(row,"country")))));
+  const srcE={name:`${src} (${({historical:"Max's contacts",customer:"customer list",active:"active opportunities",lost:"lost opportunities",competitor:"competitor list",dnc:"do-not-contact list"})[type]})`,url:"",date:d,batch:bid};
+  if(exact){rep.exact++;exact.sources=exact.sources||[{name:exact.source,url:exact.sourceUrl,date:exact.added}];exact.sources.push(srcE);if(type!=="historical"&&!exact.listType)exact.listType=type;if(type==="historical"){exact.historical=true;if(exact.file==="Live search")rep.crossMatched++;}if(!exact.contact&&get(row,"contact_name")){exact.contact=get(row,"contact_name");exact.role=get(row,"contact_role");}pPersist(exact);rep.lines.push([i+2,"Exact duplicate",nm,`Linked to existing record ${exact.name}`]);return;}
+  const prob=R.map(x=>({x,s:Math.max(sim(nm,x.name,get(row,"country"),x.country),dom&&x.domain&&PDOM(x.domain).split(".")[0]===dom.split(".")[0]?0.9:0)})).filter(z=>z.s>=0.6).sort((a,b)=>b.s-a.s)[0];
+  const rec={id:Number(String(Date.now()).slice(-8))*100+i%100,name:nm,domain:dom,country:get(row,"country"),countrySource:"import",industry:get(row,"industry"),contact:get(row,"contact_name"),role:get(row,"contact_role"),notes:get(row,"notes"),source:srcE.name,file:"Import",batch:bid,listType:type,historical:type==="historical",added:d,discovered:get(row,"date")||d,sources:[srcE],original:o,importStatus:get(row,"status"),stage:type==="lost"?"Nurture":"Discovered",stages:[{stage:type==="lost"?"Nurture":"Discovered",at:new Date().toISOString(),by:"Import "+bid,role:"system",note:src}],evidence:[]};
+  if(prob){rep.probable++;PREV.push({rec,match:prob.x.id,matchName:prob.x.name,score:Math.round(prob.s*100),batch:bid});rep.lines.push([i+2,"Possible duplicate — needs review",nm,`${Math.round(prob.s*100)}% similar to ${prob.x.name}`]);return;}
+  LEADS.push(rec);pPersist(rec);rep.created++;rep.lines.push([i+2,"Created",nm,({historical:"Historical contact",customer:"Excluded: existing customer",active:"Excluded: active opportunity",lost:"Lost opportunity (Nurture)",competitor:"Excluded: competitor",dnc:"Excluded: do-not-contact"})[type]]);});
+ PIMP.unshift({...rep,lines:undefined});pSaveMeta();syQueue('cfg:imports',PIMP);syQueue('cfg:review',PREV);window.__lastRep=rep;
+ $('hrep').innerHTML=`<p><b>Reconciliation · batch ${bid}:</b> ${rep.rows} rows · ${rep.valid} valid · ${rep.invalid} invalid · ${rep.created} new · ${rep.exact} exact duplicates linked · ${rep.probable} sent to review · ${rep.crossMatched} also found by public discovery</p><button class="btn sm sec" id="hrx">Download reconciliation report</button>`;
+ $('hrx').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_sheet([["Row","Result","Company","Detail"],...rep.lines]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Reconciliation");XLSX.writeFile(wb,`Kaskade import ${bid}.xlsx`);};
+ rebuildFilters&&rebuildFilters();hist();toast(`Imported: ${rep.created} new, ${rep.exact} linked, ${rep.probable} to review.`);}
+function hist(){const H=PIMP.filter(b=>b.type==="historical");
+ $('hbanner').innerHTML=H.length?`<b>Historical contacts imported:</b> ${H.reduce((a,b)=>a+b.created+b.exact,0)} companies from ${H.length} file(s). ${recs().filter(r=>r.historical&&r.sources?.length>1).length} also appear in public discovery (see Pipeline → Warm).`:`<b style="letter-spacing:.04em">HISTORICAL CONTACT IMPORT — AWAITING MAX'S FILES</b><p class="mut" style="margin:6px 0 0">Max's 4–5 years of contacts (Telegram, WhatsApp, email, spreadsheets, Salesforce) haven't been received. Nothing here is sample data. Upload his authorised exports below when they arrive.</p>`;
+ $('hreview').innerHTML=PREV.length?PREV.map((p,i)=>`<div class="rc" style="margin-bottom:8px"><b>${esc(p.rec.name)}</b> <span class="mut">(${esc(p.rec.source)}, batch ${esc(p.batch)})</span> looks ${p.score}% like <b>${esc(p.matchName)}</b>.<div class="acts2"><button class="btn sm" data-hv="same" data-i="${i}">Same company: link</button><button class="btn sm sec" data-hv="diff" data-i="${i}">Different company: create</button></div></div>`).join(''):'<p class="mut">Nothing to review.</p>';
+ $('hbatches').innerHTML=PIMP.length?`<table class="ptab"><thead><tr><th>Batch</th><th>When</th><th>By</th><th>File</th><th>Type</th><th>Source</th><th>Rows</th><th>New</th><th>Exact dup.</th><th>Review</th><th>Invalid</th></tr></thead><tbody>${PIMP.map(b=>`<tr><td>${esc(b.id)}</td><td>${esc(b.at.slice(0,16).replace("T"," "))}</td><td>${esc(b.by)}</td><td>${esc(b.file)}</td><td>${esc(b.type)}</td><td>${esc(b.source)}</td><td>${b.rows}</td><td>${b.created}</td><td>${b.exact}</td><td>${b.probable}</td><td>${b.invalid}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">No files imported yet.</p>';}
+$('hfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await hRead(f);}catch(err){$('hmap').innerHTML=`<p style="color:#ef7d7d">${esc(err.message)}</p>`;}e.target.value="";};
+$('hreview').onclick=e=>{const b=e.target.closest('[data-hv]');if(!b)return;const p=PREV[+b.dataset.i];if(b.dataset.hv==="same"){const x=recs().find(r=>r.id===p.match);if(x){x.sources=x.sources||[];x.sources.push(...p.rec.sources);if(p.rec.historical)x.historical=true;if(p.rec.listType!=="historical"&&!x.listType)x.listType=p.rec.listType;pPersist(x);}}else{LEADS.push(p.rec);pPersist(p.rec);}PREV.splice(+b.dataset.i,1);pSaveMeta();syQueue('cfg:review',PREV);hist();};
+$('ptabs').onclick=e=>{const b=e.target.closest('[data-pt]');if(b){PTAB=b.dataset.pt;pTabs();pList();}};
+$('pq').oninput=pList;$('pdisc').onclick=pDiscover;
+$('plist').onclick=e=>{const t=e.target.closest('[data-lp]');if(t)lp(+t.dataset.lp);};
+$('plist').onkeydown=e=>{const t=e.target.closest('[data-lp]');if(t&&e.key==="Enter")lp(+t.dataset.lp);};
+$('pexp').onclick=e=>{const b=e.target.closest('[data-px]');if(b)pExport(+b.dataset.px);};
+$('lpx').onclick=()=>{$('lpm').hidden=true;};$('lpm').addEventListener('click',e=>{if(e.target.id==="lpm")$('lpm').hidden=true;});
+document.addEventListener('keydown',e=>{if(e.key==="Escape"&&!$('lpm').hidden)$('lpm').hidden=true;});
+RENDER.pipe=pipe;RENDER.hist=hist;
 
 /* Guide */
 const gdOpen=o=>{$('guide').hidden=!o;if(o){const ex=typeof isExec==="function"&&isExec();gdTab(ex?"max":"team");}};

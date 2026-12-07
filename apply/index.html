@@ -42,30 +42,36 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-si
 <div class="brand"><svg width="32" height="32" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#17283A" stroke="#29384A"/><path d="M8 20 L13 10 L17 16 L22 8" fill="none" stroke="#20C997" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="8" r="2" fill="#D6B56D"/></svg><div>Kaskade<small>Payments for merchants</small></div></div>
 <main class="hero">
 <section>
-<div class="eyebrow">FREE PAYMENT FIT REVIEW</div>
+<div class="eyebrow">PAYMENT FIT QUESTIONNAIRE</div>
 <h1>See whether Kaskade fits how your business gets paid</h1>
 <p class="lede">Tell us about your business and how you take payments today. Our team reviews every request personally and comes back to you with a straight answer.</p>
 <div class="pts"><div class="pt"><b>Easy onboarding</b></div><div class="pt"><b>Easy integration</b></div><div class="pt"><b>Reliable platform</b></div><div class="pt"><b>Excellent support</b></div></div>
-<ol class="steps"><li><b>1</b><span>Share a few details about your business. It takes about two minutes.</span></li><li><b>2</b><span>Our team reviews your fit against how Kaskade works.</span></li><li><b>3</b><span>If it's a fit, we set up a short discovery call with you.</span></li></ol>
+<ol class="steps"><li><b>1</b><span>Share a few details about your business. It takes about four minutes.</span></li><li><b>2</b><span>Our team reviews your fit against how Kaskade works.</span></li><li><b>3</b><span>If it's a fit, we set up a short discovery call with you.</span></li></ol>
 </section>
 <section>
-<form id="f" novalidate><input type="hidden" name="ref" id="ref">
-<h2>Request your review</h2><p class="note" style="margin-top:0">Fields marked * are required.</p>
+<div class="done" id="closed" hidden><h2>This questionnaire isn't open yet</h2><p class="lede" style="font-size:16px">Kaskade will share it with merchants directly once it's ready.</p></div>
+<form id="f" novalidate><input type="hidden" name="ref" id="ref"><input type="hidden" name="mid" id="mid">
+<p class="warn" id="pv" hidden>Preview only. This form can't be submitted until Max approves it.</p>
+<h2>Payment fit questionnaire</h2><p class="note" style="margin-top:0">About 4 minutes. Fields marked * are required. Your answers are used for an initial payment-fit review only. They don't guarantee onboarding or approval, and they are not a compliance (KYB/KYC) check.</p>
 <div class="row"><label>Company name *<input name="company" required autocomplete="organization"></label><label>Website<input name="website" inputmode="url" placeholder="yourcompany.com" autocomplete="url"></label></div>
-<div class="row"><label>Country where you're registered *<input name="country" id="country" required autocomplete="country-name"></label>
-<label>Industry *<select name="industry" required><option value="">Choose…</option><option>iGaming</option><option>Forex</option><option>Gaming</option><option>E-commerce</option><option>Travel</option><option>Digital services</option><option>Subscriptions</option><option>Marketplace</option><option>B2B wholesale</option><option>Other</option></select></label></div>
+<div class="row"><label>Country of registration *<input name="country" id="country" required autocomplete="country-name"></label><label>Countries you operate in<input name="operating" placeholder="e.g. EU, LatAm, Philippines"></label></div>
 <p class="warn" id="cwarn" hidden>Kaskade doesn't currently onboard merchants registered in the United States or in OFAC-sanctioned jurisdictions.</p>
-<label>Typical monthly processing volume<select name="volume"><option value="">Choose…</option><option>Under $100k</option><option>$100k to $500k</option><option>$500k to $1M</option><option>$1M to $5M</option><option>Over $5M</option><option>Prefer not to say</option></select></label>
-<fieldset><legend>How do customers pay you today?</legend><div class="chips"><label><input type="checkbox" name="methods" value="Cards">Cards</label><label><input type="checkbox" name="methods" value="Bank transfer">Bank transfer</label><label><input type="checkbox" name="methods" value="Crypto or stablecoins">Crypto or stablecoins</label><label><input type="checkbox" name="methods" value="Local payment methods">Local methods</label><label><input type="checkbox" name="methods" value="Other">Other</label></div></fieldset>
-<label>Interest in crypto payments<select name="crypto"><option value="">Choose…</option><option>We already accept crypto</option><option>Interested</option><option>Not right now</option><option>Not sure</option></select></label>
-<div class="row"><label>Your name *<input name="contact" required autocomplete="name"></label><label>Your role<input name="role" autocomplete="organization-title" placeholder="e.g. CFO, Head of Payments"></label></div>
+<div class="row"><label>Industry *<select name="industry" required><option value="">Choose…</option><option>iGaming</option><option>Forex</option><option>Gaming</option><option>E-commerce</option><option>Digital services</option><option>Subscriptions</option><option>Travel</option><option>Hospitality and events</option><option>B2B wholesale</option><option>Other</option></select></label><label>Business model<input name="model" placeholder="What you sell and to whom"></label></div>
+<div class="row"><label>Monthly processing volume<select name="volume"><option value="">Choose…</option><option>Under $100k</option><option>$100k to $500k</option><option>$500k to $1M</option><option>$1M to $5M</option><option>Over $5M</option><option>Prefer not to say</option></select></label><label>Main currency<input name="volume_currency" placeholder="e.g. USD, EUR"></label></div>
+<fieldset><legend>How do customers pay you today?</legend><div class="chips"><label><input type="checkbox" name="methods" value="Cards">Cards</label><label><input type="checkbox" name="methods" value="Bank transfer">Bank transfer</label><label><input type="checkbox" name="methods" value="E-wallets">E-wallets</label><label><input type="checkbox" name="methods" value="Crypto or stablecoins">Crypto or stablecoins</label><label><input type="checkbox" name="methods" value="Local payment methods">Local methods</label></div></fieldset>
+<div class="row"><label>Do you accept crypto today?<select name="crypto"><option value="">Choose…</option><option>Yes, already</option><option>No, but interested</option><option>No</option><option>Not sure</option></select></label><label>Do you need a crypto on-ramp or off-ramp?<select name="ramp"><option value="">Choose…</option><option>On-ramp (customers buy crypto)</option><option>Off-ramp (cash out to fiat)</option><option>Both</option><option>No</option><option>Not sure</option></select></label></div>
+<label>Coins and networks you need<input name="coins" placeholder="e.g. USDT on Tron, USDC on Ethereum, BTC"></label>
+<label>Problems with your current payment providers<textarea name="challenges" placeholder="Declines, delays, fees, blocked markets…"></textarea></label>
+<label>Platform, API or integration needs<input name="integration" placeholder="e.g. your casino or trading platform, plugins, API"></label>
+<div class="row"><label>Your name *<input name="contact" required autocomplete="name"></label><label>Your role (who decides on payments?)<input name="role" autocomplete="organization-title" placeholder="e.g. CFO, Head of Payments"></label></div>
 <label>Business email *<input name="email" type="email" required autocomplete="email" inputmode="email"></label>
-<label>Anything we should know?<textarea name="message" placeholder="Markets you sell in, payment problems you'd like solved…"></textarea></label>
+<div class="row"><label>How interested are you?<select name="interest"><option value="">Choose…</option><option>Ready to talk</option><option>Exploring options</option><option>Just curious</option></select></label><label>Expected timeline<select name="timeline"><option value="">Choose…</option><option>This month</option><option>Next 3 months</option><option>Later this year</option><option>No timeline</option></select></label></div>
+<label>Anything else?<textarea name="message"></textarea></label>
 <label class="hp" aria-hidden="true">Leave this empty<input name="website2" tabindex="-1" autocomplete="off"></label>
 <label class="consent"><input type="checkbox" name="consent" required>I agree that Kaskade may use these details to review my request and contact me about it. *</label>
-<button type="submit" id="go">Request my payment fit review</button>
+<button type="submit" id="go">Send my answers</button>
 <p class="msg" id="msg" role="status"></p>
-<p class="note">We use your details only to review your request and reply to you. They are stored privately by the Kaskade team and never sold. To have them deleted, reply to our email and ask.</p>
+<p class="note" id="priv">We use your details only to review your request and reply to you. They are stored privately by the Kaskade team and never sold.</p>
 </form>
 <div class="done" id="done" hidden><h2>Thanks, we've got it</h2><p class="lede" style="font-size:16px">Our team will review your details and email you. If you don't see our reply, check your spam folder.</p></div>
 </section>
@@ -75,22 +81,26 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-si
 <script src="config.js"></script>
 <script>{
 const f=document.getElementById('f'),msg=document.getElementById('msg'),go=document.getElementById('go');
-const URL=(window.KASKADE_APPLY_URL||"").trim();
+const URL=(window.KASKADE_APPLY_URL||"").trim(),P=new URLSearchParams(location.search),PREVIEW=P.get("preview")==="1";
 const blocked=v=>/\b(us|usa|u\.s\.a?\.?|united states|america)\b|\b(cuba|iran|north korea|dprk|syria|crimea|donetsk|luhansk)\b/i.test(v||"");
 document.getElementById('country').addEventListener('input',e=>{document.getElementById('cwarn').hidden=!blocked(e.target.value);});
-if(!URL){go.disabled=true;go.textContent="Applications open soon";msg.textContent="This form isn't connected yet.";}
-f.addEventListener('submit',async e=>{e.preventDefault();msg.textContent="";
+const set=(n,v)=>{const e=document.querySelector('[name="'+n+'"]');if(e&&v)e.value=String(v).slice(0,200);};
+set("company",P.get("company"));set("website",P.get("website"));set("ref",P.get("ref"));set("mid",(P.get("mid")||"").replace(/\D/g,""));
+let OPEN=false;
+function closed(){f.hidden=true;document.getElementById('closed').hidden=false;}
+(async()=>{if(PREVIEW){document.getElementById('pv').hidden=false;go.disabled=true;go.textContent="Preview only";return;}
+ if(!URL){closed();return;}
+ try{const r=await fetch(URL,{method:"POST",body:JSON.stringify({action:"qstatus"})});const j=await r.json();OPEN=!!j.open;if(OPEN&&j.privacy)document.getElementById('priv').textContent+=" Privacy: "+j.privacy+(j.reply?" · Contact: "+j.reply:"");}catch(e){OPEN=false;}
+ if(!OPEN)closed();})();
+f.addEventListener('submit',async e=>{e.preventDefault();msg.textContent="";if(PREVIEW||!OPEN)return;
  const d=new FormData(f),form={};for(const[k,v]of d.entries())form[k]=k==="methods"?[...(form[k]?form[k].split(", "):[]),v].join(", "):v;
- form.consent=!!f.consent.checked;
+ form.consent=!!f.consent.checked;form.registration=form.country;
  if(!form.company||!form.country||!form.industry||!form.contact||!form.email){msg.textContent="Please fill in the required fields.";return;}
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)){msg.textContent="Please enter a valid business email.";return;}
  if(!form.consent){msg.textContent="Please tick the consent box so we can reply to you.";return;}
  if(blocked(form.country)){msg.textContent="Sorry, Kaskade can't currently onboard merchants registered there.";return;}
- if(!URL){msg.textContent="This form isn't connected yet.";return;}
  go.disabled=true;go.textContent="Sending…";
  try{const r=await fetch(URL,{method:"POST",body:JSON.stringify({action:"apply",form})});const j=await r.json();if(!j.ok)throw new Error(j.error||"");f.hidden=true;document.getElementById('done').hidden=false;}
- catch(err){msg.textContent=err.message||"Something went wrong. Please try again in a moment.";go.disabled=false;go.textContent="Request my payment fit review";}});
-}
-try{const P=new URLSearchParams(location.search),set=(n,v)=>{const e=document.querySelector('[name="'+n+'"]');if(e&&v)e.value=v.slice(0,200);};set("company",P.get("company"));set("website",P.get("website"));set("ref",P.get("ref"));}catch(e){}
-</script>
+ catch(err){msg.textContent=err.message||"Something went wrong. Please try again in a moment.";go.disabled=false;go.textContent="Send my answers";}});
+}</script>
 </body></html>

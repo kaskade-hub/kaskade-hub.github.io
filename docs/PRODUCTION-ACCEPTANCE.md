@@ -286,3 +286,29 @@ Bugs found by these tests and fixed (no tests weakened):
 ### Scheduled jobs
 - Hourly research: last unattended run verified 7 Dec 13:35.
 - Daily discovery 06:00: still PENDING until it actually runs; a check is scheduled for 8 Dec 07:30.
+
+## Max's clarifications: suppression + public API (7 Dec 2026, 17:24)
+**Production now:** backend version 21 (commit b861670). **Rollback:** data backup "Store backup 2026-12-07-09-23"; redeploy version 20; frontend revert this merge.
+
+### Historical contact suppression
+- **Status: NOT YET IMPORTED.** Max's files have not been received, so no existing contact has been screened. The Hub shows this on the Pipeline page, every profile and every export row.
+- Every imported historical record is suppressed on the server. Status comes from the file only when it is clear (customer / active / lost / do-not-contact lists, or a status column saying rejected etc.). Otherwise STATUS UNKNOWN. The original row and notes are kept unchanged.
+- New prospects are matched against them by email, company email domain (free-mail domains ignored), phone, website domain and company name, and are suppressed on an exact match. A similar name or the same contact person gives "NEEDS MANUAL REVIEW" and the record stays suppressed.
+- Suppressed records cannot move to Outreach Approved / Contacted / Interested / Sales Qualified, even by admin. A push cannot clear suppression.
+- Release: Max or admin only, reason required, with history and an audit row. Gloria gets a server error.
+- After an import, the page runs `screen` (Max/admin) to re-check all existing records. It never removes a suppression.
+- Nothing sends outreach. There is no merchant-sending code.
+
+### Integration types
+DIRECT MERCHANT INTEGRATION (default: Kaskade's API is public, so no approval is needed; feasibility, not interest) · PLATFORM INTEGRATION CANDIDATE (software/platform with its own API docs, no evidence of serving many merchants) · FORMAL PLATFORM PARTNER (evidence of serving multiple merchants; separate pipeline unchanged) · ACTIVATED MERCHANT (stage Activated, never a platform). API docs alone no longer make a company a partner or class C.
+Eligibility rules, including the $100,000/month requirement, are unchanged.
+
+### Tests (executed)
+Server: test 36, test2 23, test3 13, test4 15, test5 21 (new) passed, 0 failed. Browser on staging: e2e 25, prod 9, opp 5, v2 27, sup 14 (new) passed, 0 failed, 0 blocked.
+Spec-driven test updates: e2e now expects a historical contact to be blocked from outreach until Max releases it, and 51 export columns. One v2 test label was renamed.
+Production smoke test: release/screen without a code returns "unauthorised".
+
+### Limitations
+- Matching quality depends on Max's files. A different email and different company name with no shared domain or phone will not match.
+- Existing 512 records: no historical files yet, so none are suppressed.
+- Unattended website recovery is still OFF (not changed).

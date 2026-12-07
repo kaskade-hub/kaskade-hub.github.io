@@ -33,7 +33,7 @@ async def m():
     t('profile shows SUPPRESSED · DO NOT CONTACT prominently with reason/source','SUPPRESSED · DO NOT CONTACT' in body and 'REJECTED' in body and 'Historical contact screening' in body)
     t('Gloria has no release control',await pg.locator('#lpbody [data-suprel]').count()==0 and 'Only Max or an administrator' in body)
     t('Gloria direct release refused by server',api(action='release',key=C['Gloria'],id=B+1,reason='trying').get('ok') is False)
-    sc=await pg.inner_text('#pscreen');t('screening label switches to SCREENED after a file exists','SCREENED AGAINST' in sc,sc)
+    sc=await pg.inner_text('#pscreen');t('screening label shows IN PROGRESS (not complete) after a real file, until signed off','IN PROGRESS' in sc and 'not yet signed off' in sc,sc)
     await ctx.close()
     ctx,pg,e=await mk('Max',C['Max']);errs+=e
     pc=await pg.inner_text('#pcount');t('counts show suppressed and outreach-ready separately','Suppressed: do not contact' in pc and 'Outreach-ready (not suppressed)' in pc and 'Direct merchant prospects' in pc and 'Platform integration candidates' in pc)
@@ -49,7 +49,7 @@ async def m():
     f='/tmp/e2e/sup.xlsx';await (await dl.value).save_as(f)
     import openpyxl;rows=list(openpyxl.load_workbook(f).active.values);hdr=rows[0];ix={h:i for i,h in enumerate(hdr)}
     row=[r for r in rows[1:] if str(r[ix['merchant_id']])==str(B+1)]
-    t('export: suppression + integration columns',row and row[0][ix['suppressed']]=='YES' and row[0][ix['suppression_status']]=='DO NOT CONTACT' and row[0][ix['integration_type']] and row[0][ix['historical_screening']].startswith('SCREENED'))
+    t('export: suppression + integration columns',row and row[0][ix['suppressed']]=='YES' and row[0][ix['suppression_status']]=='DO NOT CONTACT' and row[0][ix['integration_type']] and row[0][ix['historical_screening']].startswith('IN PROGRESS'))
     await ctx.close()
     a=json.dumps(api(action='audit',key=C['Nae']))
     t('audit has release and suppress by Max with reasons',('release suppression' in a) and ('lead:%d'%(B+1)) in a and 'different group' in a)

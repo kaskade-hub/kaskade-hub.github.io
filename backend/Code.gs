@@ -150,8 +150,8 @@ function push_(user, items, who) {
           if (prev && !prev.suppression && it.v.suppression) { prev.suppression = it.v.suppression; storeSet_(k, prev, 'Suppression check'); } // kept even if this push is rejected
         }
         if (it.v && prev && it.v.stage && it.v.stage !== prev.stage && OUTREACH_STAGES_[it.v.stage] && !(it.v.suppression && it.v.suppression.suppressed)) {
-          var fresh = suppressionFor_(it.v, supIndex_(rows));          // re-check at the moment of approval, against current data
-          if (fresh && fresh.suppressed) { it.v.suppression = fresh; if (!prev.suppression) { prev.suppression = fresh; storeSet_(k, prev, 'Suppression re-check'); } }
+          var fresh = recheck_(k, it.v, prev, rows);                    // re-check at the moment of approval, against current data
+          if (fresh) { it.v.suppression = fresh; prev.suppression = fresh; storeSet_(k, prev, 'Suppression re-check'); }
         }
         var why = stageCheck_(prev, it.v, who) || websiteGuard_(prev, it.v, who);
         if (why) { rejected.push(k + ': ' + why); return; }
@@ -1254,7 +1254,10 @@ function suppressionDecision_(body, who, uname, suppress) {
     var prev = r.suppression || { suppressed: false, history: [] }, now = new Date().toISOString();
     if (!suppress && !prev.suppressed) return { ok: false, error: 'This record is not suppressed.' };
     var h = (prev.history || []).concat([{ action: suppress ? 'suppress' : 'release', previousStatus: prev.status || '', status: suppress ? body.status : prev.status, by: uname, role: who.role, at: now, reason: reason }]);
-    r.suppression = { suppressed: !!suppress, status: suppress ? body.status : prev.status, reason: suppress ? reason : prev.reason, source: prev.source || 'Manual', date: prev.date || now.slice(0, 10), reviewer: uname, reviewedAt: now, releaseReason: suppress ? '' : reason, matchedTo: prev.matchedTo, match: prev.match, history: h };
+    var ns = {}; for (var f in prev) ns[f] = prev[f];                         // keep every match detail (level, confidence, reasons, matchedKey)
+    ns.suppressed = !!suppress; ns.status = suppress ? body.status : prev.status; ns.reason = suppress ? reason : prev.reason; ns.source = prev.source || 'Manual'; ns.date = prev.date || now.slice(0, 10);
+    ns.reviewer = uname; ns.reviewedAt = now; ns.releaseReason = suppress ? '' : reason; ns.review = false; ns.history = h;
+    r.suppression = ns;
     st.getRange(row, 1, 1, 4).setValues([[k, JSON.stringify(r), uname, Date.now()]]);
     sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', suppress ? 'suppress' : 'release suppression', k + ' · ' + (r.name || '') + ' · status: ' + (r.suppression.status || '') + ' · reason: ' + reason]);
     return { ok: true, lead: r };
@@ -1342,6 +1345,7 @@ function cn_(c) { return String(c || '').toLowerCase().replace(/[^a-z]/g, '').re
 function suppressionFor_(v, ix) {
   var today = new Date().toISOString().slice(0, 10);
   if (isSupSource_(v)) return { suppressed: true, scope: (v.companyKey || v.companyId) ? 'contact' : 'company', level: 'source', confidence: 100, status: supStatus_(v), reason: 'Imported from Max\'s historical contacts: suppressed until reviewed', source: (v.sources && v.sources[0] && v.sources[0].name) || v.source || 'Historical import', date: today, reviewer: '', history: [], match: 'source' };
+  if (!ix || !ix.email) return null;                                   // no index given: only the 'imported source' rule applies
   var ms = matchAll_(v, ix); if (!ms.length) return null;
   var top = ms[0];
   var companyHit = ms.filter(function (x) { return x.scope === 'company' && x.level !== 'uncertain'; })[0];
@@ -1523,7 +1527,7 @@ function screeningSignoff_(body, uname) {
 function outreachLog_(body, who, uname) {
   var k = 'lead:' + body.id, r = storeGet_(k); if (!r) return { ok: false, error: 'Lead not found' };
   if (['Outreach Approved', 'Contacted', 'Interested', 'Sales Qualified', 'Activated'].indexOf(r.stage) < 0) return { ok: false, error: 'Outreach can only be recorded after Max approves outreach.' };
-  var rows = sheet_('Store', STORE).getDataRange().getValues(), fresh = r.suppression && r.suppression.suppressed ? r.suppression : suppressionFor_(r, supIndex_(rows));
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), fresh = r.suppression && r.suppression.suppressed ? r.suppression : recheck_(k, r, r, rows);
   if (fresh && fresh.suppressed) { if (!r.suppression || !r.suppression.suppressed) { r.suppression = fresh; storeSet_(k, r, 'Suppression re-check'); } sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', 'outreach blocked', k + ' · ' + fresh.reason]); return { ok: false, suppressed: true, error: 'Blocked: ' + fresh.reason }; }
   if (body.contactKey) { var c = storeGet_(body.contactKey); if (c && c.suppression && c.suppression.suppressed) return { ok: false, suppressed: true, error: 'Blocked: this contact is suppressed (' + c.suppression.status + ').' }; }
   var entry = { at: new Date().toISOString(), by: uname, role: who.role, channel: String(body.channel || '').slice(0, 40), summary: String(body.summary || '').slice(0, 500), contactKey: body.contactKey || '' };
@@ -1549,3 +1553,15 @@ function contactMigration_(apply, uname) {
 
 /** True when every historical source of the record came from a synthetic test batch. */
 function isSynthOnly_(v) { if (v.synthetic) return true; var hs = (v.sources || []).filter(function (s) { return s && s.batch; }); return hs.length > 0 && hs.every(function (s) { return s.synthetic; }) && !v.listTypeReal; }
+
+/** Fresh suppression check for an outreach step. A human release is respected: only NEW matches (other records, not the one released against) re-suppress. */
+function recheck_(k, v, prev, rows) {
+  var cur = (prev && prev.suppression) || v.suppression;
+  if (cur && cur.suppressed) return null;                                         // already suppressed: stageCheck blocks
+  if (!cur) { var f = suppressionFor_(v, supIndex_(rows)); return f && f.suppressed ? f : null; }
+  var ix = supIndex_(rows.filter(function (r, i) { return i === 0 || r[0] !== k; }));   // released: ignore the record's own historical source
+  var ms = matchAll_(v, ix).filter(function (m) { return m.ref.key !== cur.matchedKey && m.ref.key !== k && m.level !== 'uncertain'; });
+  if (!ms.length) return null;
+  var h = (cur.history || []).concat([{ action: 're-suppressed', at: new Date().toISOString(), by: 'Outreach re-check', reason: 'New match after release: ' + ms[0].reason }]);
+  return { suppressed: true, scope: ms[0].scope, level: ms[0].level, confidence: ms[0].confidence, status: ms[0].ref.status, review: true, reason: 'New match found at outreach approval (after an earlier release): ' + ms[0].reason, reasons: ms.slice(0, 5).map(function (x) { return x.level + ' ' + x.confidence + '%: ' + x.reason; }), matchedTo: ms[0].ref.id, matchedKey: ms[0].ref.key, match: ms[0].level, source: 'Outreach re-check', date: new Date().toISOString().slice(0, 10), reviewer: '', history: h };
+}

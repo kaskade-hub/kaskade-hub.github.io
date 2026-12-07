@@ -312,3 +312,21 @@ Production smoke test: release/screen without a code returns "unauthorised".
 - Matching quality depends on Max's files. A different email and different company name with no shared domain or phone will not match.
 - Existing 512 records: no historical files yet, so none are suppressed.
 - Unattended website recovery is still OFF (not changed).
+
+### Scheduled jobs: daily discovery VERIFIED (check run 8 Dec 2026, 07:30 Taipei)
+- **PASS.** Apps Script Executions: `dailyDiscovery`, Time-Driven, started 8 Dec 06:32:49 Taipei, 48.6 s, Completed (deployment Head).
+- Runs tab: 6 "Daily schedule" rows (22:32:53–22:33:09 UTC = 06:32–06:33 Taipei), all OK:
+
+| Source | Preset | Found | Added | Excluded | Duplicates |
+|---|---|---|---|---|---|
+| Wikidata | igaming | 100 | 17 | 17 | 66 |
+| Companies House | igaming | 100 | 0 | 0 | 100 |
+| Wikidata | forex | 19 | 0 | 5 | 14 |
+| Companies House | forex | 100 | 0 | 0 | 100 |
+| Wikidata | gaming | 110 | 0 | 37 | 73 |
+| Companies House | gaming | 100 | 98 | 0 | 2 |
+| **Total** | | **529** | **115** | **59** | **355** |
+
+  These were followed by a "Daily schedule · research" batch (10 sites, OK).
+- Latest hourly research: 8 Dec 06:35 Taipei, OK (5 sites). It has run every hour without failure since 7 Dec.
+- Store: 627 leads (512 + 115 new), 0 duplicate ids.

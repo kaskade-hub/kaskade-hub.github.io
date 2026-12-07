@@ -575,11 +575,12 @@ function runDiscovery_(trigger) {
   var store = sheet_('Store', STORE);
   var runs = sheet_('Runs', RUNS);
   var rows = store.getDataRange().getValues();
-  var names = {}, doms = {};
+  var names = {}, doms = {}, usedIds = {};
   var dnc = [];
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]); if (!v) continue;
+    usedIds[v.id] = 1;
     if (v.name) names[norm_(v.name)] = 1;
     if (v.domain) doms[dom_(v.domain)] = 1;
   }
@@ -605,13 +606,13 @@ function runDiscovery_(trigger) {
       var nn = norm_(r.name), dd = dom_(r.domain);
       if (!nn || names[nn] || (dd && doms[dd])) { dup++; return; }
       names[nn] = 1; if (dd) doms[dd] = 1;
-      var id = Number(String(Date.now()).slice(-9)) * 10 + (newLeads.length % 10);
+      var id = nextId_(usedIds);
       var at = new Date().toISOString();
       var ev = [];
       if (src === 'ch') ev.push({ field: 'legitimacy', claim: 'Active UK company ' + r.number + (r.created ? ', incorporated ' + r.created : '') + (r.industry ? ', SIC ' + r.industry : ''), label: 'VERIFIED FACT', url: r.url, date: today });
       if (src === 'wikidata') ev.push({ field: 'industry', claim: 'Listed on Wikidata with industry "' + r.industry + '"', label: 'CREDIBLE INDICATION', url: r.url, date: today });
       if (r.country) ev.push({ field: 'country', claim: (src === 'ch' ? 'Registered in ' : 'Country on Wikidata: ') + r.country, label: src === 'ch' ? 'VERIFIED FACT' : 'CREDIBLE INDICATION', url: r.url, date: today });
-      var rec = { id: id + newLeads.length, name: r.name, domain: dd, country: r.country || '', countrySource: src === 'ch' ? 'registry' : 'wikidata',
+      var rec = { id: id, name: r.name, domain: dd, country: r.country || '', countrySource: src === 'ch' ? 'registry' : 'wikidata',
         industry: src === 'ch' ? ({ igaming: 'Gambling and betting', forex: 'Forex / securities dealing', gaming: 'Gaming' })[preset] : (r.industry || preset), preset: preset,
         source: 'Live search · ' + r.src, sourceUrl: r.url, file: 'Live search', sources: [{ name: r.src, url: r.url, date: today }],
         discovered: today, lastChecked: today, added: today, stage: 'Discovered', stages: [{ stage: 'Discovered', at: at, by: trigger, role: 'system' }], evidence: ev, notes: '' };
@@ -671,4 +672,31 @@ function delete_(user, k) {
     }
     return { ok: false, error: 'Not found' };
   } finally { lock.releaseLock(); }
+}
+
+/** Unique numeric ids (13-14 digits, safe in JavaScript). */
+function nextId_(used) {
+  var id;
+  do { id = Number(String(Date.now()).slice(-10)) * 1000 + Math.floor(Math.random() * 1000); } while (used[id]);
+  used[id] = 1;
+  return id;
+}
+/**
+ * One-off repair (run from the editor): earlier discovery runs could give two different companies the same id.
+ * Every Store row after the first with the same key gets a new unique id and key. Nothing is deleted.
+ */
+function repairDuplicateIds() {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), seen = {}, used = {}, fixed = 0;
+  for (var i = 1; i < rows.length; i++) { var v0 = /^lead:/.test(rows[i][0]) && safeParse_(rows[i][1]); if (v0 && v0.id) used[v0.id] = 1; }
+  for (var j = 1; j < rows.length; j++) {
+    var k = rows[j][0];
+    if (!/^lead:/.test(k)) continue;
+    if (!seen[k]) { seen[k] = 1; continue; }
+    var v = safeParse_(rows[j][1]); if (!v) continue;
+    v.id = nextId_(used);
+    st.getRange(j + 1, 1, 1, 4).setValues([['lead:' + v.id, JSON.stringify(v), 'Id repair', Date.now()]]);
+    fixed++;
+  }
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'Administrator (editor)', 'repair', fixed + ' duplicate lead ids re-keyed']);
+  Logger.log(fixed + ' duplicate lead ids re-keyed');
 }

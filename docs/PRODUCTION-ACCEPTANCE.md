@@ -201,3 +201,41 @@ The earlier figure of 93 automatic changes was a count taken partway through. Th
 - **Backend:** 23 new tests run against an in-memory copy of the sheet, all passing. They cover the research outcomes, the retry schedule, caching of unchanged pages, Tier A first, categories by SIC code, website upgrades, audit relabelling (including that Max's real actions aren't relabelled and that running it twice changes nothing), and SYSTEM labelling for new automatic changes.
 - **Existing suites:** 36 backend checks, 24 browser end-to-end checks and 9 production-isolation checks still pass.
 - **On production:** the audit correction, category backfill and a 30-site research run, with results as above.
+
+## Payment Opportunity Intelligence v1 (7 Dec 2026, about 14:45 Taipei, backend version 18)
+
+**How it works:**
+- The classification is rule-based and makes no AI calls.
+- Its only source is what each merchant's own website says, plus the record's category. Website statements are labelled CREDIBLE INDICATION, deductions INFERENCE, and contradictions CONFLICTING INFORMATION. Nothing from a website is labelled VERIFIED FACT.
+- Every finding keeps its URL and date, and the record keeps the exact reason for its class.
+- Payment signals are an added field in the existing website parser. Unchanged pages are still skipped. Records researched before this release are re-read once to collect the new signals.
+- **Classes:**
+  - **A:** the site states it accepts crypto.
+  - **B:** buy/sell or cash-out crypto language.
+  - **C:** a platform or B2B company. A lone "white label" mention on an operator's site does not count.
+  - **D:** two or more of: several payment providers, payment friction, cross-border or multi-currency, recurring payments.
+  - **E:** relevant category without an established use case, including sites not yet researched.
+  - **F:** nothing found, or not a priority merchant type.
+- **Preliminary payment-opportunity score (out of 100):** product compatibility 25, payment need 25, business fit 15, platform potential 15, geography and compliance 10, decision-maker 10.
+- **Volume** is a separate, mandatory field and stays UNKNOWN until confirmed. **HOT** requires volume of at least USD 100,000 a month (merchant-confirmed or source-verified) plus Gloria's validation of the payment need, and it never bypasses eligibility.
+
+**Isolated tests:** 13 backend checks, all passing. They cover each class A–F, conflicting evidence, the URL/date/label on every finding, that inference is never labelled fact, caching, bulk classification without web requests, and the white-label rule. 4 of 5 browser checks pass:
+- The Payment opportunity tab and filters work.
+- The profile shows the class, reason, evidence, UNKNOWN volume and "Not sales-qualified".
+- No page errors.
+- The fifth check, expecting no HOT records, failed because the test data already held one merchant validated in an earlier test (volume confirmed at USD 250,000 plus Gloria's validation). The HOT count was correct; the test's expectation was wrong.
+
+**Production result (512 merchants):**
+
+| Class | Count |
+|---|---|
+| A. Direct crypto payment | 2 (Sirplay: "Crypto Casino"; Tradona Markets: "Payments Using Cryptocurrency") |
+| B. Fiat-to-crypto | 0 |
+| C. Platform integration | 0 |
+| D. Payment infrastructure | 0 |
+| E. Needs validation | 409 (59 researched with no specific use case, 350 not yet researched, of which 236 have no website on record) |
+| F. No demonstrated fit | 101 (97 of them General IT / software) |
+| Monthly volume UNKNOWN | 512 of 512 |
+| HOT | 0 |
+
+Only 61 merchants have been re-read for payment signals so far. The hourly job (30 sites a run) keeps working through the rest, so the A–D counts are expected to change. None of these classes is sales-qualified until Gloria validates the merchant.

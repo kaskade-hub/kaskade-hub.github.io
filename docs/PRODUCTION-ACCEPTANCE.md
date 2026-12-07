@@ -248,3 +248,41 @@ Only 61 merchants have been re-read for payment signals so far. The hourly job (
 - E sub-status: E1 research pending, E2 insufficient evidence, E3 manual investigation.
 - Visual: deep navy base, teal only for actions and positive statuses, official Kaskade logo, Geist font, tabular numerals. Renamed Kaskade Merchant Intelligence.
 - NOT YET VERIFIED: the first unattended recovery run on production. The full browser e2e suite did not finish in this session (it hung on the harness server); a demo page load showed no JS errors.
+
+## V2 production hardening (7 Dec 2026, 15:34 Taipei)
+**Production now:** backend web app version 20 (code commit e95dc9c), frontend = main at the merge of branch `v2-hardening`.
+**Rollback:** data backups "Store backup 2026-12-07-07-07" and "Store backup 2026-12-07-07-30" (private sheet). Code: redeploy version 19 (V2) or 18 (pre-V2) under Manage deployments; frontend `git revert` the merge or reset to e4d1deb / ff7c24f.
+
+### Test results (actually executed)
+| Suite | Where | Passed | Failed | Blocked |
+|---|---|---|---|---|
+| Server harness test/test2/test3/test4 | Node harness running Code.gs | 36 / 23 / 13 / 15 | 0 | 0 |
+| Browser e2e (import, scoring, Gloria, Max, export) | staging: branch frontend + harness backend | 24 | 0 | 0 |
+| Browser prod (default page, Gloria nav, demo isolation) | staging | 9 | 0 | 0 |
+| Browser opp | staging | 5 | 0 | 0 |
+| Browser v2 (website review, permissions, partners, dashboard, workspaces, persistence, audit, export, sign-out) | staging | 27 | 0 | 0 |
+
+Staging is the local copy of the branch's page talking to the real Code.gs running in a Node harness with mocked Google services. It is not a second Apps Script deployment.
+
+Bugs found by these tests and fixed (no tests weakened):
+- Gloria's and Max's sessions briefly ran as "admin" before the server confirmed their role, so automatic stage changes were sent from Gloria's session. The role is now "pending" until verified.
+- Sign-out left a copy of production records on the device. It now removes them.
+- The website Confirm button could fail silently. It now shows the server's answer.
+- The partner-stage list could stop the Pipeline page from loading on the first visit.
+- One test changed for a legitimate reason: the export now has 43 columns (29 original + 14 V2).
+
+### Security / integrity
+- Website confirm/reject is only possible through the server `website` action. Max/admin only. Gloria gets a server error (tested directly). Push cannot change website fields unless you are admin (tested for Gloria and Max).
+- Audit row per decision: actor, time, previous website, proposed website, decision, reason.
+- The same website can't be assigned to two leads. The previous value is kept in domainHistory.
+- Automatic research/recovery does not overwrite a human website decision (tested).
+- No outreach is sent automatically. There is no sending code path for merchants.
+
+### Website recovery on live data
+- Controlled production batch of 5 (editor run, 15:30): 0 assigned, 1 sent to review (Cake Network, 2 name-only candidates), 4 none found. Verified on the sheet: 512 leads intact, 0 duplicate ids, 0 duplicate domains.
+- Unattended recovery is OFF (`RECOVERY_UNATTENDED` not set). Turn it on with `enableUnattendedRecovery` in the editor.
+- Low hit rate: many sites refuse Google's servers (e.g. bet365 returned nothing), so most leads will end as "none found" or need manual review.
+
+### Scheduled jobs
+- Hourly research: last unattended run verified 7 Dec 13:35.
+- Daily discovery 06:00: still PENDING until it actually runs; a check is scheduled for 8 Dec 07:30.

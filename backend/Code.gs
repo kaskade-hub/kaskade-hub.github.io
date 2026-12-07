@@ -567,7 +567,7 @@ function researchBatch_(trigger, n) {
     try { applySite_(r, site_(r.domain)[0]); done++; } catch (e) { r.lastResearched = today; r.evidence.push({ field: 'website', claim: 'Website check failed or timed out: ' + String(e.message || e).slice(0, 120), label: 'UNKNOWN', url: 'https://' + r.domain, date: today }); failed++; }
     store.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
   }
-  sheet_('Runs', RUNS).appendRow([new Date(), trigger, 'Website research', '', failed && !done ? 'FAILED' : 'OK', done + failed, done, 0, 0, failed ? failed + ' site(s) unreachable or blocked' : '', Math.round((Date.now() - t0) / 1000)]);
+  sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website research', '', failed && !done ? 'FAILED' : 'OK', done + failed, done, 0, 0, failed ? failed + ' site(s) unreachable or blocked' : '', Math.round((Date.now() - t0) / 1000)]);
   return { ok: true, researched: done, failed: failed, remaining: Math.max(0, todo.length - done - failed) };
 }
 function runDiscovery_(trigger) {
@@ -620,7 +620,7 @@ function runDiscovery_(trigger) {
     });
     summary.found += (res || []).length; summary.added += added; summary.excluded += excl; summary.duplicates += dup;
     if (!res) summary.failures.push(src + '/' + preset + ': ' + err);
-    runs.appendRow([new Date(), trigger, src === 'ch' ? 'UK Companies House' : 'Wikidata', preset, res ? 'OK' : (/NOT CONNECTED/.test(err) ? 'NOT CONNECTED' : 'FAILED'), (res || []).length, added, excl, dup, err, Math.round((Date.now() - t0) / 1000)]);
+    runs.appendRow([new Date().toISOString(), trigger, src === 'ch' ? 'UK Companies House' : 'Wikidata', preset, res ? 'OK' : (/NOT CONNECTED/.test(err) ? 'NOT CONNECTED' : 'FAILED'), (res || []).length, added, excl, dup, err, Math.round((Date.now() - t0) / 1000)]);
   });
   Logger.log('Discovery searches done: ' + newLeads.length + ' new leads');
   // Save new leads first, so a slow website never loses the results

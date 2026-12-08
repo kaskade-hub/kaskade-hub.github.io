@@ -424,3 +424,34 @@ Production stays on backend v21 / frontend deea9cf. Branch `v3-phase0-1` (commit
 - Tests: test9 11/11.
 ### Monitoring
 - Daily scheduled task "Kaskade daily job monitor" at 07:47 Taipei (read-only).
+
+## 9 Dec 2026: website review, source quality, refreshed Phase 2 preview (production code unchanged: v23 / 97a01e2)
+### Website identity review (production data, via the server's website action as admin)
+- The identity check ran on staging Apps Script against each candidate site's home/about/contact/privacy/terms pages, looking for the Companies House number or registered name + registered postcode. Shared virtual-office postcodes did not count.
+- 38 records with possible websites:
+
+| Result | Records | Details |
+|---|---|---|
+| Identity confirmed, website assigned | 4 | Studio Helga, Raya Games, Seven Point Red (company number on site); Tempgame (registered name + postcode) |
+| Candidates rejected | 5 | Parked or for-sale domains, a domain broker, or an unrelated business: Game Space, SNEG, Vanguard Games, Top Party Games, Combat League |
+| Still in Website review | 29 | No company number or registered address on the site |
+
+- 7 records with websites: all 7 identities confirmed (company number on site). Business model assessed: none shows direct customer payments.
+- Business-model and payment-relevance notes were added as evidence (labelled, dated, volume UNKNOWN). Identity confirmation changed no qualification.
+- All 98 are still held; 0 in Gloria's queue. The 24 unsuitable records are unchanged, with their reasons.
+### Source quality (current records + daily runs)
+- See the source report; the new `source_report` action is on branch v3-phase2-preview and not deployed.
+### Refreshed Phase 2 preview
+- Fresh staging copy of production, taken 9 Dec 00:36 Taipei: "Kaskade Hub — STAGING copy of production 2026-12-09". Prod access-code and backup tabs were removed from the copy.
+- Records: 627 read, 627 counted, 0 duplicates, 0 synthetic, 0 unmapped.
+- Before → after:
+
+| Legacy stage | Records | Proposed lifecycle |
+|---|---|---|
+| Discovered | 308 | Discovered (98 with substatus "held: Source Validation") |
+| Potential Fit | 317 | 314 Researching; 3 stay at Potential Fit pending manual verification (Sirplay, Tradona Markets, Netgen Esports) |
+| Insufficient Information | 2 | Researching |
+| **Total** | **627** | **627** |
+
+- Classification: 626 direct merchant, 1 formal platform partner (Netgen Esports).
+- Earlier discrepancy: the 7 Dec preview's sheet held 512 real records plus 520 synthetic rows. One real record (Unreal Solutions) had been moved to Gloria Review by a staging-only test of source validation, so the 512 total included one test-modified record. The fresh copy has no test changes.

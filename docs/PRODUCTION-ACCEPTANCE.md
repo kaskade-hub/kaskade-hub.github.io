@@ -378,3 +378,49 @@ Production stays on backend v21 / frontend deea9cf. Branch `v3-phase0-1` (commit
 - Name matching is deliberately cautious: re-ordered or near-identical names go to review.
 - Max's real files are needed to tune matching; screening is not complete.
 - Rollback: nothing deployed to production. Delete the staging project, sheet and page to remove Phase 0.
+
+## 8–9 Dec 2026: Phase 1 production deploy, Source Validation (98 CH gaming leads), Phase 2 preview (staging)
+### Phase 1 production deployment (code only)
+- Backup: "Store backup 2026-12-08-15-42" (prod sheet, taken before deploy). Rollback: redeploy version 21 (Manage deployments) and revert main to c0ea00d.
+- Backend v22 (Phase 1 + Source Validation), then v23 (f04ab63 → 97a01e2: tighter platform rule). Frontend main 9fef7c4 → 97a01e2.
+- Endpoint check: production returns env=production. Unauthenticated pull/import/release/contact-migration/validation-status all return "unauthorised". The production page refuses a staging backend and the staging page refuses production.
+- Not done (as instructed): no contact migration, no synthetic import, no suppression changes, no lifecycle change. Screening notice still says NOT YET IMPORTED.
+### Source Validation: batch CH-gaming-2026-12-08 (98 records)
+- All 98 held out of Gloria's queue. Server-side: no push can move a held record into Gloria Review or later.
+- Companies House re-checked 8 Dec: 98 active. Website recovery (assigned only on a company-number match): 8 assigned, 38 sent to Website review (name only), 52 none found.
+- Outcome:
+
+| Outcome | Records | Breakdown |
+|---|---|---|
+| Unsuitable | 24 | 23 dormant accounts, 1 consultancy |
+| Uncertain | 74 | 67 no verified website, 3 developer/supplier without payment evidence, 3 unclear business type, 1 correction |
+| Suitable | 0 | — |
+
+- Correction: Kraxon Publishing was first marked Suitable as a "platform" because of a bare "B2B" menu link. The site is a fiction publisher. It was returned to the queue with an append-only stage and audit entry, and the rule was fixed and regression-tested.
+- Business types:
+
+| Type | Records | Note |
+|---|---|---|
+| Game developer / publisher, registry code only | 93 | unverified |
+| Developer, confirmed by website | 1 | |
+| Software / dev-services suppliers | 2 | |
+| Consultancy | 1 | |
+| Fiction publisher (manual check) | 1 | |
+| Gambling operators | 0 | |
+| Platform candidates | 0 | |
+
+- Volume: UNKNOWN for all 98 (not inferred).
+### Phase 2 lifecycle preview (staging, 512 real records; production untouched)
+- Tab "Lifecycle migration preview" in the staging sheet.
+
+| Legacy stage | Proposed lifecycle | Records |
+|---|---|---|
+| Potential Fit | Researching | 316 |
+| Discovered | Discovered | 193 |
+| Insufficient Information | Researching | 2 |
+| Gloria Review | Qualified | 1 (a staging test record) |
+
+- Ambiguous (not migrated automatically): 3 Potential Fit records with opportunity class A/C: Sirplay, Tradona Markets, Netgen Esports.
+- Tests: test9 11/11.
+### Monitoring
+- Daily scheduled task "Kaskade daily job monitor" at 07:47 Taipei (read-only).

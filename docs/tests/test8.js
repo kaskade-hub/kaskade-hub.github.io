@@ -32,4 +32,7 @@ t('Gloria cannot read validation status',call({action:'validation_status',key:C.
 delete props.CH_KEY;FIX.unshift({match:'nokey-studio.co.uk',body:'<title>NK</title>NoKey Studio Ltd company no. 00000009. Our games on Steam. In-app purchases.'});
 call({action:'push',key:C.Nae,items:[{k:'lead:9',v:mk(9,'NoKey Studio Ltd','00000009','nokey-studio.co.uk')}]});A.holdBatch_('B2',[9],'x','Admin');A.sourceValidationRun_('B2',100,'Admin');
 t('unconfirmed registration status → Uncertain, not Suitable',g(9).validation.outcome==='Uncertain'&&/could not be confirmed/.test(g(9).validation.reason),JSON.stringify(g(9).validation.outcome));
+props.CH_KEY='t';FIX.unshift({match:'company/00000010',body:JSON.stringify({company_status:'active',type:'ltd',sic_codes:['58210'],accounts:{last_accounts:{type:'micro-entity'}}})},{match:'fictionpub.co.uk',body:'<title>Fiction Pub</title>Short stories. Menu: Home Authors B2B Magazine Submissions Contact. Subscribe to our newsletter. company 00000010'});
+call({action:'push',key:C.Nae,items:[{k:'lead:10',v:mk(10,'Fiction Pub Ltd','00000010','fictionpub.co.uk')}]});A.holdBatch_('B3',[10],'x','Admin');A.sourceValidationRun_('B3',100,'Admin');
+t('a bare "B2B" menu link is not platform evidence (regression: Kraxon)',g(10).validation.type.indexOf('Platform')<0&&g(10).validation.outcome!=='Suitable',JSON.stringify([g(10).validation.type,g(10).validation.outcome]));
 console.log(R.join('\n'));

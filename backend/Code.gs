@@ -1588,7 +1588,7 @@ var HOLD_OK_ = { 'Discovered': 1, 'Potential Fit': 1, 'Insufficient Information'
 var VTYPES_ = [
   ['Gambling operator', /\b(online casino|sportsbook|sports betting|place (a |your )?bets?|bingo site|poker room|lottery operator|licensed by the (uk )?gambling commission|gambling commission licen[cs]e|remote operating licen[cs]e)\b/i],
   ['Affiliate / review site', /\b(best (online )?casinos|casino reviews?|bonus codes?|free spins? (offers|bonuses)|affiliate (programme|program|marketing)|we (review|compare) (casinos|bookmakers))\b/i],
-  ['Platform provider (B2B)', /\b(white[- ]label|turnkey|b2b|for (operators|studios|developers|publishers)|platform (for|that powers)|our (api|sdk) (lets|allows|enables)|integrat(e|ion) with (your|our) (platform|games))\b/i],
+  ['Platform provider (B2B)', /\b(white[- ]label (platform|solution|casino|sportsbook)|turnkey (platform|solution)|b2b (platform|solutions?|services?) for|for (operators|studios|game developers|publishers) (to|who)|platform (for|that powers)|our (api|sdk) (lets|allows|enables)|integrat(e|ion) with (your|our) (platform|games))\b/i],
   ['Software supplier / dev services', /\b(game development services|outsourc(e|ing)|co-development|work[- ]for[- ]hire|porting services|art services|we build games for|our clients|for clients)\b/i],
   ['Consultancy / agency', /\b(consultancy|consulting|marketing agency|creative agency|pr agency|advisory)\b/i],
   ['Game developer / publisher', /\b(our games?|indie (game )?studio|game studio|games studio|wishlist (now )?on steam|available on (steam|the app store|google play|nintendo switch|playstation|xbox)|play (it )?now|upcoming game)\b/i]

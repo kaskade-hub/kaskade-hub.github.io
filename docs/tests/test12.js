@@ -17,4 +17,7 @@ t('own-API software business → Platform integration candidate',c(5)==='Platfor
 t('General IT without evidence → Unclassified',c(6)==='Unclassified / insufficient evidence');
 t('forex with verified site but no payment evidence → Potential, not Confirmed',c(7)==='Potential direct merchant');
 t('unsuitable (fiction publisher) → Unclassified, not a merchant',c(8)==='Unclassified / insufficient evidence');
+add(9,{domain:'ea.com',researchStatus:'evidence',category:'Game developer / publisher',site:{crypto:['bitcoin']}});add(10,{name:'Site de Apostas',domain:'sitedeapostas.com',researchStatus:'evidence',category:'Gaming operator (gambling/betting)',source:'Live search · Wikidata',site:{payments:['PIX']}});
+A.lifecycleMigrationPreview();const tab2=book.sheets['Lifecycle migration preview'].rows;const c2=i=>tab2.find(r=>r[0]==='lead:'+i)[5];
+t('crypto mention alone on a game publisher is not a confirmed merchant',c2(9)!=='Confirmed direct merchant',c2(9));t('affiliate-style site is Potential (review), not Confirmed',c2(10)==='Potential direct merchant',c2(10));
 console.log(R.join('\n'));

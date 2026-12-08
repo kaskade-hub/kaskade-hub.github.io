@@ -1801,9 +1801,11 @@ function classify5_(v) {
   if ((site.crypto || []).length) direct.push('crypto payments on website');
   if (V.type === 'Gambling operator' && V.typeConfidence !== 'Low') direct.push('website shows a gambling operator');
   if (v.inbound || v.listType === 'customer') direct.push('merchant itself applied or is an existing customer');
-  if (verifiedSite && direct.length) return { cls: 'Confirmed direct merchant', basis: 'Verified website ' + v.domain + ' · ' + direct.join('; ') };
+  var merchantCat0 = /operator|forex/i.test(cat), contentSite = /(apostas|tips|review|compare|odds|bonus|picks|daytrading|news|fair|expo|congress)/i.test((v.name || '') + ' ' + (v.domain || ''));
+  var strong = direct.filter(function (d) { return !/^crypto/.test(d); });                       // a crypto mention alone is not proof of taking payments
+  if (verifiedSite && merchantCat0 && strong.length && !contentSite) return { cls: 'Confirmed direct merchant', basis: 'Verified website ' + v.domain + ' · ' + direct.join('; ') };
   var merchantCat = /operator|forex|game developer|esports/i.test(cat);
   var thirdParty = /Wikidata/.test(v.source || '') || (V.type && !/registry code only|UNKNOWN/.test(V.type)) || verifiedSite;
-  if (merchantCat && thirdParty && !/registry code only/.test(V.type || '')) return { cls: 'Potential direct merchant', basis: cat + ' per ' + (/Wikidata/.test(v.source || '') ? 'Wikidata' : 'website') + (direct.length ? '; ' + direct.join('; ') : '; payment use not yet shown') };
+  if (merchantCat && thirdParty && !/registry code only/.test(V.type || '')) return { cls: 'Potential direct merchant', basis: (contentSite ? 'Looks like a content/affiliate/event site; needs review. ' : '') + cat + ' per ' + (/Wikidata/.test(v.source || '') ? 'Wikidata' : 'website') + (direct.length ? '; ' + direct.join('; ') : '; payment use not yet shown') };
   return { cls: 'Unclassified / insufficient evidence', basis: (/registry code only/.test(V.type || '') || /Companies House/.test(v.source || '') && !verifiedSite) ? 'Companies House SIC code only (self-declared); business model not verified' : 'Business model not established (' + (cat || 'no category') + ')' };
 }

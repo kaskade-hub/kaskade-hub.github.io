@@ -1,0 +1,26 @@
+const {A,book,call,props}=require('/tmp/gas/harness.js');const R=[];const t=(n,c,i='')=>R.push((c?'PASS ':'FAIL ')+n+(c?'':' — '+String(i).slice(0,300)));
+A.setup();A.rotateAccessCodes();const C={};book.sheets['Access codes - delete after copying'].rows.slice(1).forEach(r=>C[r[0]]=r[2]);
+const S=book.sheets.Store.rows;const add=(id,o)=>S.push(['lead:'+id,JSON.stringify(Object.assign({id,name:'C'+id,stage:'Potential Fit',source:'Live search · Wikidata'},o)),'t',1]);
+add(1,{domain:'op.test',researchStatus:'evidence',category:'Gaming operator (gambling/betting)',site:{licences:['MGA'],payments:['Visa'],opp:{}}});
+add(2,{domain:'cr.test',researchStatus:'evidence',category:'Gaming operator (gambling/betting)',site:{licences:['Curaçao'],crypto:['Bitcoin'],opp:{cryptoAccept:'Crypto Casino'}}});
+add(3,{domain:'pain.test',researchStatus:'evidence',category:'Forex / securities dealer',site:{licences:['CySEC'],opp:{friction:'withdrawals delayed'}}});
+add(4,{domain:'sirplay.test',researchStatus:'evidence',category:'Gaming operator (gambling/betting)',site:{licences:['Curaçao'],description:'B2B iGaming software for operators: white-label sportsbook',opp:{}}});
+add(5,{domain:'daytrading.test',researchStatus:'evidence',category:'Forex / securities dealer',site:{title:'Day Trading: Tutorials & Expert Tips',description:'We list all the best brokers with comparison tools',payments:['PayPal'],opp:{}}});
+add(6,{category:'Gaming operator (gambling/betting)'});
+add(7,{domain:'vegas.test',researchStatus:'evidence',category:'Gaming operator (gambling/betting)',site:{title:'Las Vegas Hotels | X Casinos',payments:['Apple Pay'],opp:{}}});
+add(8,{source:'Live search · UK Companies House',category:'Game developer / publisher',validation:{type:'Game developer / publisher (registry code only)',typeConfidence:'Low',checks:{registration:{status:'active'}}}});
+A.assessmentPreview();const tab=book.sheets['Assessment preview'].rows;const r=i=>tab.find(x=>x[0]==='lead:'+i);
+t('licence + payment methods → Confirmed operating business, fit stays Insufficient',r(1)[5]==='Confirmed operating business'&&r(1)[7]==='Insufficient evidence',r(1));
+t('crypto mention does not create a Strong fit',r(2)[7]!=='Strong evidence of payment need',r(2)[7]);
+t('stated payment problem → Strong evidence of payment need',r(3)[7]==='Strong evidence of payment need');
+t('B2B white-label supplier → not a direct-merchant fit, moved to platform path',r(4)[7]==='No demonstrated fit'&&r(4)[4]==='Platform integration candidate',r(4));
+t('education/comparison site → Unsuitable, not a merchant',r(5)[5]==='Unsuitable / inactive'&&!/direct merchant/.test(r(5)[4]),r(5));
+t('Wikidata listing only → Potential operating business, Insufficient fit',r(6)[5]==='Potential operating business'&&r(6)[7]==='Insufficient evidence');
+t('Las Vegas operator → Excluded eligibility, priority 0',/Excluded/.test(r(7)[9])&&r(7)[10]===0);
+t('Companies House SIC only → Unverified business',r(8)[5]==='Unverified business',r(8)[5]);
+t('volume UNKNOWN everywhere (never inferred)',tab.slice(1).every(x=>x[11]==='UNKNOWN'));
+// baseline report
+const base='2026-12-08T22:00:00Z';A.hourlyResearch({});book.sheets.Runs.rows.push(['2026-12-08T10:00:00Z','Editor run','Wikidata','igaming','OK',50,50,0,0,'',1],['2026-12-08T22:32:00Z','Daily schedule','UK Companies House','gaming','OK',100,25,70,5,'narrowed',2]);
+const sr=call({action:'source_report',key:C.Max,baseline:true,since:base});const ch=sr.sources.find(x=>/Companies House · gaming/.test(x.source));
+t('baseline report counts only scheduled runs after the baseline',sr.ok&&ch&&ch.discovered===100&&ch.added===25&&!sr.sources.some(x=>/Wikidata · igaming/.test(x.source)&&x.discovered===50),JSON.stringify(sr.sources));
+console.log(R.join('\n'));

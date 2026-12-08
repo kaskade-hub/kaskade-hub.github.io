@@ -82,7 +82,7 @@ function doPost(e) {
     case 'contact_migration_preview': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(false, uname));
     case 'contact_migration_apply': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(true, uname));
     case 'validation_release': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can release a record from Source Validation.' }); return out_(validationRelease_(body, who, uname));
-    case 'source_report': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(sourceReport_());
+    case 'source_report': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(body.baseline ? sourceReportBaseline_(body.since) : sourceReport_());
     case 'validation_status': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(validationStatus_(body.batch));
     case 'release':
       return out_(suppressionDecision_(body, who, uname, false));
@@ -1808,4 +1808,75 @@ function classify5_(v) {
   var thirdParty = /Wikidata/.test(v.source || '') || (V.type && !/registry code only|UNKNOWN/.test(V.type)) || verifiedSite;
   if (merchantCat && thirdParty && !/registry code only/.test(V.type || '')) return { cls: 'Potential direct merchant', basis: (contentSite ? 'Looks like a content/affiliate/event site; needs review. ' : '') + cat + ' per ' + (/Wikidata/.test(v.source || '') ? 'Wikidata' : 'website') + (direct.length ? '; ' + direct.join('; ') : '; payment use not yet shown') };
   return { cls: 'Unclassified / insufficient evidence', basis: (/registry code only/.test(V.type || '') || /Companies House/.test(v.source || '') && !verifiedSite) ? 'Companies House SIC code only (self-declared); business model not verified' : 'Business model not established (' + (cat || 'no category') + ')' };
+}
+
+/* ===================== V3 — two independent assessments (staging only) =====================
+ * Business verification: is this a real, operating business?  (licences / payment methods / registry can support it)
+ * Kaskade opportunity fit: is there evidence of a payment need Kaskade can solve?  (licences and payment methods do NOT establish it; a crypto mention never qualifies on its own)
+ */
+var CONTENT_RX_ = /\b(apostas|tips|reviews?|compare|comparison|odds guide|bonus(es)? (codes|offers)|picks|tutorials?|learn how|best brokers|news)\b/i;
+function businessVerify_(v) {
+  var site = v.site || {}, V = v.validation || {}, ds = v.domainSource || {}, reg = (V.checks || {}).registration || {};
+  var verifiedSite = !!v.domain && (/registry|confirm/i.test(ds.method || '') || ds.confidence === 'High' || v.researchStatus === 'evidence');
+  var txt = (site.title || '') + ' ' + (site.description || '');
+  if (V.outcome === 'Unsuitable') return { bv: 'Unsuitable / inactive', why: V.reason };
+  if (reg.status && reg.status !== 'active') return { bv: 'Unsuitable / inactive', why: 'Companies House status ' + reg.status };
+  if (verifiedSite && CONTENT_RX_.test(txt)) return { bv: 'Unsuitable / inactive', why: 'Website is a content/affiliate/education site, not the business itself: "' + txt.slice(0, 90) + '"' };
+  var ops = []; if ((site.licences || []).length) ops.push('licence claimed on website: ' + site.licences.join(', ') + ' (not yet checked on the regulator register)');
+  if ((site.payments || []).length) ops.push('accepts ' + site.payments.slice(0, 4).join(', '));
+  if (V.type && V.typeConfidence !== 'Low' && !/UNKNOWN/.test(V.type)) ops.push('website shows ' + V.type);
+  if (verifiedSite && ops.length) return { bv: 'Confirmed operating business', why: v.domain + ': ' + ops.join('; ') };
+  if (verifiedSite || /Wikidata/.test(v.source || '') || (reg.status === 'active' && reg.lastAccounts && !/dormant/i.test(reg.accountsType || ''))) return { bv: 'Potential operating business', why: verifiedSite ? 'Website verified but it does not show licences, payments or the business type clearly' : /Wikidata/.test(v.source || '') ? 'Listed on Wikidata; no verified website yet' : 'Active company with filed accounts; no verified website' };
+  return { bv: 'Unverified business', why: 'No verified website and no third-party evidence of trading' };
+}
+function opportunityFit_(v, bv) {
+  var o = ((v.site || {}).opp) || {}, g = v.gloria || {}, cat = v.category || '', comp = COMP_RX_.test([v.name, v.industry, v.domain, (v.site || {}).title].join(' '));
+  if (/Unsuitable/.test(bv.bv) || comp) return { fit: 'No demonstrated fit', why: comp ? 'Payments company / competitor' : bv.why };
+  if (v.entityType === 'platform' || /white[- ]label|b2b igaming software|for operators/i.test((v.site || {}).description || '')) return { fit: 'No demonstrated fit', why: 'Platform/software supplier: belongs to the platform-partner path, not direct merchant fit' };
+  var strong = [];
+  if (o.friction) strong.push('website reports a payment problem: "' + o.friction + '"');
+  if (g.need || g.painPoints) strong.push('Gloria recorded a payment need: ' + (g.need || g.painPoints));
+  if (v.inbound && (v.inbound.need || v.inbound.problem)) strong.push('merchant stated a need in its application');
+  if (o.settlement) strong.push('stated stablecoin/crypto settlement requirement: "' + o.settlement + '"');
+  if (strong.length) return { fit: 'Strong evidence of payment need', why: strong.join('; ') };
+  var pot = [];
+  if (o.crossBorder) pot.push('cross-border activity ("' + o.crossBorder + '")');
+  if (o.onramp && o.offramp) pot.push('both buying and cashing out crypto mentioned');
+  if (pot.length && /Confirmed|Potential operating/.test(bv.bv)) return { fit: 'Potential payment need', why: pot.join('; ') + ' — a plausible use case, not evidence of a problem Kaskade solves' };
+  return { fit: 'Insufficient evidence', why: /Confirmed/.test(bv.bv) ? 'Operating business verified, but no evidence yet of a payment need Kaskade solves (licences and accepted payment methods do not show one)' + (o.cryptoAccept ? '; crypto is mentioned ("' + o.cryptoAccept + '"), which on its own does not show a need' : '') : o.cryptoAccept ? 'Mentions crypto ("' + o.cryptoAccept + '"), which on its own does not show a need' : 'No payment-need evidence' };
+}
+function eligibleQuick_(v) { var c = String(v.country || '').toLowerCase(); if (/united states|^us$|usa/.test(c) || OFAC_.indexOf(c) >= 0) return 'Excluded (' + v.country + ')'; if (/las vegas|nevada/i.test(((v.site || {}).title || '') + ' ' + ((v.site || {}).description || ''))) return 'Excluded (US operation per website)'; return 'Not excluded'; }
+/** Priority for reviewing potential direct merchants: evidence quality, not keyword counts. */
+function reviewPriority_(v, bv, fit, el) {
+  if (/Excluded/.test(el) || /Unsuitable/.test(bv.bv)) return 0;
+  var p = 0; if (/Confirmed/.test(bv.bv)) p += 40; else if (/Potential/.test(bv.bv)) p += 20;
+  if (/Strong/.test(fit.fit)) p += 40; else if (/Potential/.test(fit.fit)) p += 20;
+  if (v.researchStatus === 'evidence') p += 10; if (v.domain) p += 5; if ((v.site || {}).licences && v.site.licences.length) p += 5;
+  return p;
+}
+function assessmentPreview() {
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), out = [['Record', 'Name', 'Website', 'Legacy stage', 'Company classification', 'Business verification', 'Verification basis', 'Opportunity fit', 'Fit basis', 'Eligibility', 'Review priority (0-100)', 'Monthly volume']], cnt = { bv: {}, fit: {}, cls: {}, cross: {} };
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || isSynthOnly_(v)) continue;
+    var cl = classify5_(v), bv = businessVerify_(v), fit = opportunityFit_(v, bv), el = eligibleQuick_(v), pr = reviewPriority_(v, bv, fit, el);
+    if (/Unsuitable/.test(bv.bv) && /direct merchant/.test(cl.cls)) cl = { cls: 'Unclassified / insufficient evidence', basis: bv.why };
+    if (/Platform\/software/.test(fit.why) && /direct merchant/.test(cl.cls)) cl = { cls: 'Platform integration candidate', basis: fit.why };
+    var vol = ((v.gloria || {}).volume || {}).amount ? 'Prospect stated (Gloria)' : 'UNKNOWN';
+    out.push([rows[i][0], v.name || '', v.domain || '', v.stage || '', cl.cls, bv.bv, bv.why, fit.fit, fit.why, el, pr, vol]);
+    cnt.bv[bv.bv] = (cnt.bv[bv.bv] || 0) + 1; cnt.fit[fit.fit] = (cnt.fit[fit.fit] || 0) + 1; cnt.cls[cl.cls] = (cnt.cls[cl.cls] || 0) + 1; var x = bv.bv + ' × ' + fit.fit; cnt.cross[x] = (cnt.cross[x] || 0) + 1; }
+  var b = book_(), sh = b.getSheetByName('Assessment preview'); if (sh) b.deleteSheet(sh); sh = b.insertSheet('Assessment preview'); sh.getRange(1, 1, out.length, out[0].length).setValues(out); sh.setFrozenRows(1);
+  Logger.log('ASSESS ' + JSON.stringify({ rows: out.length - 1, counts: cnt }));
+  return cnt;
+}
+/* ---- Production reporting baseline: only scheduled runs from the first verified v24 daily run ---- */
+function sourceReportBaseline_(sinceIso) {
+  var since = Date.parse(sinceIso || PropertiesService.getScriptProperties().getProperty('REPORT_BASELINE') || '2026-12-08T22:00:00Z');
+  var R = {}, key = function (src, preset) { var k = src + ' · ' + (preset || '-'); if (!R[k]) R[k] = { source: k, runs: 0, discovered: 0, duplicates: 0, excluded: 0, added: 0, held: 0, verified: 0, opportunities: 0, gloriaValidated: 0, salesQualified: 0, activated: 0 }; return R[k]; };
+  lastRows_('Runs', 3000).forEach(function (r) { if (r[1] !== 'Daily schedule' || Date.parse(r[0]) < since) return; var o = key(r[2], r[3]); o.runs++; o.discovered += Number(r[5]) || 0; o.added += Number(r[6]) || 0; o.excluded += Number(r[7]) || 0; o.duplicates += Number(r[8]) || 0; });
+  var rows = sheet_('Store', STORE).getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || v.file !== 'Live search' || !v.stages || !v.stages.length || Date.parse(v.stages[0].at) < since || v.stages[0].by !== 'Daily schedule') continue;
+    var src = /Companies House/.test(v.source || '') ? 'UK Companies House' : 'Wikidata', o = key(src, v.preset), bv = businessVerify_(v), fit = opportunityFit_(v, bv);
+    if (v.hold) o.held++; if (/Confirmed operating/.test(bv.bv)) o.verified++; if (/Strong|Potential payment/.test(fit.fit)) o.opportunities++;
+    var reached = function (s) { return (v.stages || []).some(function (x) { return x.stage === s; }); };
+    if (reached('Gloria Validated')) o.gloriaValidated++; if (reached('Sales Qualified')) o.salesQualified++; if (reached('Activated') && v.entityType !== 'platform') o.activated++; }
+  return { ok: true, baseline: new Date(since).toISOString(), sources: Object.keys(R).map(function (k) { return R[k]; }), note: 'Only "Daily schedule" runs and records first created by them since the baseline. Manual/editor runs and staging activity are excluded. Activated never counts platforms.' };
 }

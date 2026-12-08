@@ -81,6 +81,7 @@ function doPost(e) {
       return out_(screeningSignoff_(body, uname));
     case 'contact_migration_preview': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(false, uname));
     case 'contact_migration_apply': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(true, uname));
+    case 'validation_status': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(validationStatus_(body.batch));
     case 'release':
       return out_(suppressionDecision_(body, who, uname, false));
     case 'suppress':
@@ -147,6 +148,7 @@ function push_(user, items, who) {
           else if (prev) delete it.v.suppression;
           else { if (!SUPIDX_) SUPIDX_ = supIndex_(rows); var sp = suppressionFor_(it.v, SUPIDX_); if (sp) it.v.suppression = sp; else delete it.v.suppression; }
           if (prev && prev.integration) it.v.integration = prev.integration;
+          if (prev) { if (prev.hold) it.v.hold = prev.hold; else delete it.v.hold; if (prev.validation) it.v.validation = prev.validation; }   // source-validation hold: only the validation run or admin action changes it
           if (prev && !prev.suppression && it.v.suppression) { prev.suppression = it.v.suppression; storeSet_(k, prev, 'Suppression check'); } // kept even if this push is rejected
         }
         if (it.v && prev && it.v.stage && it.v.stage !== prev.stage && OUTREACH_STAGES_[it.v.stage] && !(it.v.suppression && it.v.suppression.suppressed)) {
@@ -560,6 +562,8 @@ function stageCheck_(prev, next, who) {
   if (!next || typeof next !== 'object') return '';
   var ps = prev && prev.stage, ns = next.stage;
   if (ns && ns !== ps && STAGE_ROLE[ns] && STAGE_ROLE[ns].indexOf(who.role) < 0) return 'only ' + STAGE_ROLE[ns].join(' or ') + ' can move a lead to ' + ns;
+  var hold = prev && prev.hold;
+  if (hold && ns && ns !== ps && !HOLD_OK_[ns]) return 'held in the ' + hold.queue + ' queue (' + hold.reason + '): it cannot move to ' + ns + ' until the review releases it';
   var sup = (next.suppression || (prev && prev.suppression));
   if (sup && sup.suppressed && ns && ns !== ps && OUTREACH_STAGES_[ns]) return 'suppressed contact (' + sup.status + '): it cannot move to ' + ns + ' until Max or an administrator releases it with a reason';
   var pa = prev && prev.max && prev.max.approval, na = next.max && next.max.approval;
@@ -1048,12 +1052,13 @@ function platformProbe_(domain) {
  * company's registered number from Companies House (UK companies must show it on their website). If only the name
  * matches, it goes to manual review and is NOT assigned. Every candidate keeps its URL, date, confidence and reason.
  */
-function recoverWebsites_(trigger, n) {
+function recoverWebsites_(trigger, n, onlyId) {
   var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), todo = [], today = new Date().toISOString().slice(0, 10), t0 = Date.now();
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]);
     if (!v || v.domain || v.file !== 'Live search' || (v.recovery && v.recovery.at)) continue;
+    if (onlyId && String(v.id) !== String(onlyId)) continue;
     todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });
@@ -1093,7 +1098,7 @@ function recoverWebsites_(trigger, n) {
     st.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
     done++;
   }
-  sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website recovery', '', 'OK', done, stats.assigned, 0, 0, 'assigned ' + stats.assigned + ', needs review ' + stats.review + ', none found ' + stats.none, Math.round((Date.now() - t0) / 1000)]);
+  if (!onlyId) sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website recovery', '', 'OK', done, stats.assigned, 0, 0, 'assigned ' + stats.assigned + ', needs review ' + stats.review + ', none found ' + stats.none, Math.round((Date.now() - t0) / 1000)]);
   return { ok: true, checked: done, stats: stats, remaining: Math.max(0, todo.length - done) };
 }
 /** Before a big change: copies the Store tab to a dated backup tab in the same private sheet. */
@@ -1572,4 +1577,123 @@ function recheck_(k, v, prev, rows) {
   if (!ms.length) return null;
   var h = (cur.history || []).concat([{ action: 're-suppressed', at: new Date().toISOString(), by: 'Outreach re-check', reason: 'New match after release: ' + ms[0].reason }]);
   return { suppressed: true, scope: ms[0].scope, level: ms[0].level, confidence: ms[0].confidence, status: ms[0].ref.status, review: true, reason: 'New match found at outreach approval (after an earlier release): ' + ms[0].reason, reasons: ms.slice(0, 5).map(function (x) { return x.level + ' ' + x.confidence + '%: ' + x.reason; }), matchedTo: ms[0].ref.id, matchedKey: ms[0].ref.key, match: ms[0].level, source: 'Outreach re-check', date: new Date().toISOString().slice(0, 10), reviewer: '', history: h };
+}
+
+/* ===================== Source Validation queue (temporary, per discovery batch) =====================
+ * Holds a batch out of Gloria's queue until each record is checked: current Companies House status, official website
+ * (assigned only on a registry-number match), business type, direct-merchant vs platform, payment-use-case evidence.
+ * Unknowns stay UNKNOWN. Volume is never inferred. Uncertain records are flagged for manual review.
+ */
+var HOLD_OK_ = { 'Discovered': 1, 'Potential Fit': 1, 'Insufficient Information': 1, 'Rejected': 0 };
+var VTYPES_ = [
+  ['Gambling operator', /\b(online casino|sportsbook|sports betting|place (a |your )?bets?|bingo site|poker room|lottery operator|licensed by the (uk )?gambling commission|gambling commission licen[cs]e|remote operating licen[cs]e)\b/i],
+  ['Affiliate / review site', /\b(best (online )?casinos|casino reviews?|bonus codes?|free spins? (offers|bonuses)|affiliate (programme|program|marketing)|we (review|compare) (casinos|bookmakers))\b/i],
+  ['Platform provider (B2B)', /\b(white[- ]label|turnkey|b2b|for (operators|studios|developers|publishers)|platform (for|that powers)|our (api|sdk) (lets|allows|enables)|integrat(e|ion) with (your|our) (platform|games))\b/i],
+  ['Software supplier / dev services', /\b(game development services|outsourc(e|ing)|co-development|work[- ]for[- ]hire|porting services|art services|we build games for|our clients|for clients)\b/i],
+  ['Consultancy / agency', /\b(consultancy|consulting|marketing agency|creative agency|pr agency|advisory)\b/i],
+  ['Game developer / publisher', /\b(our games?|indie (game )?studio|game studio|games studio|wishlist (now )?on steam|available on (steam|the app store|google play|nintendo switch|playstation|xbox)|play (it )?now|upcoming game)\b/i]
+];
+var PAYUSE_ = [
+  ['in-game purchases / top-ups', /\b(in-game purchases?|in-app purchases?|top[- ]?up|virtual currency|gems|coins pack|battle pass|season pass|microtransactions?)\b/i],
+  ['direct web store', /\b(web ?shop|webstore|online store|buy (now|direct)|checkout|merch store)\b/i],
+  ['creator / player payouts', /\b(payouts?|withdraw(al)?s?|cash ?out|creator (fund|earnings)|revenue share|rewards? paid)\b/i],
+  ['crypto / web3', /\b(crypto|bitcoin|usdt|stablecoin|web3|nft|blockchain|token)\b/i],
+  ['subscriptions', /\b(subscription|subscribe|membership|patreon)\b/i],
+  ['international audience', /\b(worldwide|global (audience|players)|available in \d+ (languages|countries)|localized)\b/i]
+];
+function holdBatch_(batch, ids, reason, who) {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), want = {}, n = 0;
+  ids.forEach(function (i) { want['lead:' + i] = 1; });
+  for (var i = 1; i < rows.length; i++) {
+    if (!want[rows[i][0]]) continue; var v = safeParse_(rows[i][1]); if (!v || v.hold) continue;
+    v.hold = { queue: 'Source Validation', batch: batch, reason: reason, at: new Date().toISOString(), by: who };
+    st.getRange(i + 1, 2, 1, 3).setValues([[JSON.stringify(v), 'Source validation', Date.now()]]); n++;
+  }
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), who, 'source validation hold', batch + ' · ' + n + ' records held out of Gloria\'s queue']);
+  return n;
+}
+/** One Companies House profile, refreshed now. */
+function chProfile_(num) {
+  var key = PropertiesService.getScriptProperties().getProperty('CH_KEY'); if (!key || !num) return null;
+  var r = UrlFetchApp.fetch('https://api.company-information.service.gov.uk/company/' + num, { headers: { 'Authorization': 'Basic ' + Utilities.base64Encode(key + ':') }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { error: 'HTTP ' + r.getResponseCode() };
+  var j = JSON.parse(r.getContentText()), a = j.registered_office_address || {}, acc = j.accounts || {};
+  return { status: j.company_status || '', type: j.type || '', created: j.date_of_creation || '', sic: j.sic_codes || [], insolvency: !!j.has_insolvency_history, liquidated: !!j.has_been_liquidated,
+    accountsType: (acc.last_accounts || {}).type || '', accountsOverdue: !!acc.overdue, lastAccounts: (acc.last_accounts || {}).made_up_to || '', address: [a.address_line_1, a.locality, a.postal_code].filter(String).join(', '),
+    url: 'https://find-and-update.company-information.service.gov.uk/company/' + num };
+}
+function chNum_(r) { var m = (r.sourceUrl || '').match(/company\/(\w+)/) || ((r.evidence || []).map(function (e) { return e.claim; }).join(' ').match(/UK company (\w+)/)); return m ? m[1] : ''; }
+/** Reviews the held records of a batch in chunks. Safe to re-run: records already reviewed are skipped. */
+function sourceValidationRun_(batch, budgetS, who) {
+  var t0 = Date.now(), today = new Date().toISOString().slice(0, 10), st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), todo = [];
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (v && v.hold && v.hold.batch === batch && !(v.validation && v.validation.done)) todo.push(i); }
+  var done = 0;
+  for (var k = 0; k < todo.length && Date.now() - t0 < budgetS * 1000; k++) {
+    var row = todo[k], r = safeParse_(rows[row][1]), num = chNum_(r), ev = [], add = function (field, claim, label, url) { ev.push({ field: field, claim: claim, label: label, url: url || '', date: today, source: 'source validation' }); };
+    var V = { done: true, at: new Date().toISOString(), by: who, batch: batch, checks: {} };
+    // 1. registration
+    var ch = num ? chProfile_(num) : null;
+    if (ch && !ch.error) {
+      V.checks.registration = ch; add('registration', 'Companies House status today: ' + ch.status + ' · ' + ch.type + ' · incorporated ' + ch.created + ' · SIC ' + ch.sic.join(', ') + (ch.lastAccounts ? ' · last accounts ' + ch.lastAccounts + ' (' + ch.accountsType + ')' : ' · no accounts filed yet') + (ch.accountsOverdue ? ' · ACCOUNTS OVERDUE' : '') + (ch.insolvency ? ' · INSOLVENCY HISTORY' : ''), 'VERIFIED FACT', ch.url);
+    } else { V.checks.registration = { error: ch ? ch.error : (num ? 'Companies House key not set' : 'No company number') }; add('registration', 'Current registration status: UNKNOWN (' + V.checks.registration.error + ')', 'UNKNOWN'); }
+    // 2. official website (registry-number match only)
+    if (!r.domain && !(r.recovery && r.recovery.at)) { try { recoverWebsites_('Source validation', 1, r.id); } catch (e) {} r = safeParse_(st.getRange(row + 1, 2, 1, 1).getValues()[0][0]) || r; }
+    var site = null;
+    if (r.domain) {
+      try { var resp = UrlFetchApp.fetch('https://' + r.domain + '/', { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': UA } });
+        if (resp.getResponseCode() < 400) { var html = resp.getContentText().slice(0, 600000); site = { text: html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200000), title: ((html.match(/<title[^>]*>([^<]{0,140})/i) || [])[1] || '').trim(), desc: ((html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{0,300})/i) || [])[1] || '').trim() }; }
+        else V.checks.website = { error: 'HTTP ' + resp.getResponseCode() }; } catch (e) { V.checks.website = { error: String(e.message || e).slice(0, 80) }; }
+    }
+    if (site) { V.checks.website = { domain: r.domain, title: site.title, description: site.desc, source: (r.domainSource || {}).method || 'existing' }; add('website', 'Official website ' + r.domain + ': "' + (site.desc || site.title).slice(0, 160) + '"', (r.domainSource && r.domainSource.confidence) === 'High' || /confirm/.test((r.domainSource || {}).method || '') ? 'VERIFIED FACT' : 'CREDIBLE INDICATION', 'https://' + r.domain + '/'); }
+    else if (!r.domain) { V.checks.website = { status: (r.recovery && r.recovery.status) || 'none', candidates: (r.websiteCandidates || []).length }; add('website', 'Official website: UNKNOWN' + ((r.websiteCandidates || []).length ? ' (' + r.websiteCandidates.length + ' possible site(s) waiting in Website review)' : ' (none found that shows the company number)'), 'UNKNOWN'); }
+    // 3. business type
+    var types = [], blob = site ? (site.title + ' ' + site.desc + ' ' + site.text) : '';
+    if (site) VTYPES_.forEach(function (t) { var m = blob.match(t[1]); if (m) types.push({ t: t[0], hit: m[0] }); });
+    var sicType = (ch && ch.sic || []).indexOf('92000') >= 0 ? 'Gambling operator' : (ch && ch.sic || []).indexOf('58210') >= 0 ? 'Game developer / publisher' : '';
+    var type = 'UNKNOWN', conf = 'Low', why = [];
+    if (types.length) { type = types[0].t; conf = types.length === 1 || types[0].t === sicType ? 'High' : 'Medium'; why.push('website says "' + types[0].hit + '"'); if (types.length > 1) why.push('also mentions: ' + types.slice(1).map(function (x) { return x.t + ' ("' + x.hit + '")'; }).join('; ')); }
+    else if (sicType) { type = sicType + ' (registry code only)'; conf = 'Low'; why.push('Companies House SIC code only; the code is self-declared and not verified'); }
+    V.type = type; V.typeConfidence = conf; V.typeBasis = why.join('; ');
+    add('business_type', 'Business type: ' + type + ' (' + conf + ' confidence; ' + (why.join('; ') || 'no evidence') + ')', conf === 'High' ? 'CREDIBLE INDICATION' : 'INFERENCE');
+    // 4. merchant vs platform
+    V.kind = /Platform provider/.test(type) ? 'Platform-partner candidate' : /Software supplier|Consultancy/.test(type) ? 'Supplier (not a direct merchant)' : /Affiliate/.test(type) ? 'Affiliate (not a direct merchant)' : /operator|developer/i.test(type) && site ? 'Direct merchant prospect' : 'UNKNOWN';
+    // 5. payment use case
+    var pu = []; if (site) PAYUSE_.forEach(function (p) { var m = site.text.match(p[1]); if (m) pu.push({ use: p[0], hit: m[0] }); });
+    V.paymentUse = pu; add('payment_use_case', pu.length ? 'Payment-use-case signals on website: ' + pu.map(function (x) { return x.use + ' ("' + x.hit + '")'; }).join('; ') : 'Payment use case: UNKNOWN' + (site ? ' (website names none)' : ' (no website)'), pu.length ? 'CREDIBLE INDICATION' : 'UNKNOWN');
+    add('volume', 'Monthly processing volume: UNKNOWN (not inferred)', 'UNKNOWN');
+    // 6. outcome
+    var active = ch && ch.status === 'active', red = ch && (ch.insolvency || ch.liquidated || ch.accountsOverdue), dormant = ch && /dormant/i.test(ch.accountsType);
+    var out, reason, next;
+    if (ch && ch.status && !active) { out = 'Unsuitable'; reason = 'Company is ' + ch.status + ' at Companies House'; next = 'None'; }
+    else if (dormant) { out = 'Unsuitable'; reason = 'Last accounts filed as dormant: no trading'; next = 'Re-check in 6 months'; }
+    else if (/Affiliate|Consultancy/.test(type) && conf !== 'Low') { out = 'Unsuitable'; reason = type + ': does not take payments from players/customers itself'; next = 'None'; }
+    else if (site && conf !== 'Low' && /operator|Platform provider|developer/i.test(type) && (pu.length || /Platform provider|operator/.test(type)) && !red) {
+      out = 'Suitable'; reason = type + ' with ' + (pu.length ? 'payment-use-case signals (' + pu.map(function (x) { return x.use; }).join(', ') + ')' : 'a business model that collects payments');
+      next = /Platform/.test(type) ? 'Gloria: confirm the platform serves third-party merchants, then route to the partner path' : 'Gloria: confirm how they take payments today, payment pain points and monthly volume (currently UNKNOWN)'; }
+    else { out = 'Uncertain'; reason = !site ? 'No verified official website, so business model and payments cannot be checked' : red ? 'Registry red flags (' + [ch.insolvency ? 'insolvency history' : '', ch.liquidated ? 'liquidated' : '', ch.accountsOverdue ? 'accounts overdue' : ''].filter(String).join(', ') + ')' : conf === 'Low' ? 'Website does not make the business type clear' : 'Business type found but no payment-use-case evidence';
+      next = !site ? 'Manual review: find and confirm the official website (Website review tab)' : 'Manual review of the website'; }
+    V.outcome = out; V.reason = reason; V.nextAction = next; V.review = out === 'Uncertain';
+    r.validation = V;
+    r.evidence = (r.evidence || []).filter(function (e) { return e.source !== 'source validation'; }).concat(ev);
+    if (out === 'Suitable') {
+      r.hold = null; delete r.hold;
+      r.stages = (r.stages || []).concat([{ stage: 'Gloria Review', at: new Date().toISOString(), by: 'Source validation (rules) · run by ' + who, role: 'system', reason: reason, next: next }]);
+      r.stage = 'Gloria Review'; r.gloriaNext = next;
+    } else if (out === 'Unsuitable') { r.hold.state = 'reviewed · unsuitable'; }
+    else { r.hold.state = 'reviewed · needs manual review'; }
+    st.getRange(row + 1, 2, 1, 3).setValues([[JSON.stringify(r), 'Source validation', Date.now()]]);
+    done++;
+  }
+  var remaining = todo.length - done;
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), who, 'source validation', batch + ' · reviewed ' + done + ' · remaining ' + remaining]);
+  return { reviewed: done, remaining: remaining };
+}
+function validationStatus_(batch) {
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), out = { total: 0, reviewed: 0, outcome: {}, kind: {}, type: {}, records: [] };
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v) continue;
+    var inB = (v.hold && v.hold.batch === batch) || (v.validation && v.validation.batch === batch); if (!inB) continue; out.total++;
+    var V = v.validation; if (!V) continue; out.reviewed++;
+    out.outcome[V.outcome] = (out.outcome[V.outcome] || 0) + 1; out.kind[V.kind] = (out.kind[V.kind] || 0) + 1; out.type[V.type] = (out.type[V.type] || 0) + 1;
+    out.records.push({ id: v.id, name: v.name, status: (V.checks.registration || {}).status || 'UNKNOWN', website: v.domain || '', type: V.type, conf: V.typeConfidence, kind: V.kind, pay: (V.paymentUse || []).map(function (x) { return x.use; }).join(', '), outcome: V.outcome, reason: V.reason, next: V.nextAction }); }
+  return { ok: true, batch: batch, summary: out };
 }

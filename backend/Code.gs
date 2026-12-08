@@ -1697,3 +1697,38 @@ function validationStatus_(batch) {
     out.records.push({ id: v.id, name: v.name, status: (V.checks.registration || {}).status || 'UNKNOWN', website: v.domain || '', type: V.type, conf: V.typeConfidence, kind: V.kind, pay: (V.paymentUse || []).map(function (x) { return x.use; }).join(', '), outcome: V.outcome, reason: V.reason, next: V.nextAction }); }
   return { ok: true, batch: batch, summary: out };
 }
+
+/* ===================== V3 Phase 2 — lifecycle migration PREVIEW (read-only on records) =====================
+ * Writes one row per record to a "Lifecycle migration preview" tab. Changes no record.
+ * Lifecycle: Discovered · Researching · Qualified · Outreach Approved · Contacted · Interested · Sales Qualified · Activated · Nurture · Lost · Suppressed
+ */
+var LC_MAP_ = {
+  'Discovered': ['Discovered', ''], 'Potential Fit': ['Researching', 'Potential fit (legacy)'], 'Insufficient Information': ['Researching', 'Insufficient information'],
+  'Research Qualified': ['Qualified', 'Research qualified'], 'Gloria Review': ['Qualified', 'Gloria Review'], 'Gloria Validated': ['Qualified', 'Gloria Validated'], 'Max Approval': ['Qualified', 'Max Approval'],
+  'Outreach Approved': ['Outreach Approved', ''], 'Contacted': ['Contacted', ''], 'Interested': ['Interested', ''], 'Sales Qualified': ['Sales Qualified', ''], 'Activated': ['Activated', ''],
+  'Nurture': ['Nurture', ''], 'Rejected': ['Lost', 'Rejected']
+};
+function lifecyclePreview_(v) {
+  var st = v.stage || '', m = LC_MAP_[st], amb = [], lc = m ? m[0] : '', sub = m ? m[1] : '';
+  if (!m) amb.push('Unknown legacy stage "' + st + '"');
+  if (st === 'Potential Fit' && v.opp && /^[ABCD]$/.test(v.opp.cls)) amb.push('Payment opportunity class ' + v.opp.cls + ' may support a more advanced state; kept at Researching for review');
+  if (st === 'Rejected') { var why = v.rejectionReason || (v.max && v.max.reason) || (v.gloria && v.gloria.reason) || (v.autoRejected ? 'Automatic rejection (eligibility rules)' : ''); sub = 'Rejected' + (why ? ': ' + why : ''); if (!why) amb.push('Rejected with no recorded reason'); }
+  if (v.entityType === 'platform' && st === 'Activated') amb.push('Platform partner marked Activated: platforms are never activated merchants');
+  if (v.suppression && v.suppression.suppressed) { sub = (lc || st) + (sub ? ' · ' + sub : '') + ' (suppressed: ' + (v.suppression.status || '') + ')'; if (OUTREACH_STAGES_[st] || st === 'Activated') amb.push('Suppressed record is already at ' + st + ': needs a human decision'); lc = 'Suppressed'; }
+  if (v.hold) sub = (sub ? sub + ' · ' : '') + 'held: ' + v.hold.queue;
+  var classification = v.entityType === 'platform' ? 'Formal platform partner' : v.integration === 'PLATFORM INTEGRATION CANDIDATE' ? 'Platform integration candidate' : 'Direct merchant';
+  return { legacyStage: st, lifecycle: amb.length && !m ? '' : lc, substatus: sub, classification: classification, partnerStage: v.entityType === 'platform' ? (v.partnerStage || 'Discovered') : '', ambiguous: amb.length > 0, ambiguity: amb.join('; '), migrate: amb.length ? 'NO: manual decision' : 'yes' };
+}
+function lifecycleMigrationPreview(tabName) {
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), out = [['Record', 'Name', 'Legacy stage (kept as legacyStage)', 'Proposed lifecycle', 'Substatus', 'Classification', 'Partner stage', 'Ambiguous', 'Ambiguity', 'Would migrate automatically', 'Synthetic test record']], sum = {}, amb = 0;
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v) continue;
+    var p = lifecyclePreview_(v), syn = isSynthOnly_(v) || !!v.batch && !!v.synthetic;
+    out.push([rows[i][0], v.name || '', p.legacyStage, p.lifecycle, p.substatus, p.classification, p.partnerStage, p.ambiguous ? 'YES' : '', p.ambiguity, p.migrate, syn ? 'yes' : '']);
+    if (!syn) { var key = (p.legacyStage || '(none)') + ' → ' + (p.lifecycle || '?'); sum[key] = (sum[key] || 0) + 1; if (p.ambiguous) amb++; }
+  }
+  var b = book_(), name = tabName || 'Lifecycle migration preview', sh = b.getSheetByName(name); if (sh) b.deleteSheet(sh); sh = b.insertSheet(name);
+  sh.getRange(1, 1, out.length, out[0].length).setValues(out); sh.setFrozenRows(1);
+  Logger.log('PREVIEW ' + JSON.stringify({ rows: out.length - 1, ambiguous: amb, mapping: sum }));
+  return { rows: out.length - 1, ambiguous: amb, mapping: sum };
+}

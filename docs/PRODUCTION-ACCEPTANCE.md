@@ -493,3 +493,47 @@ Production stays on backend v21 / frontend deea9cf. Branch `v3-phase0-1` (commit
 | Unclassified / insufficient evidence | 397 | Mostly Companies House SIC-only records |
 
 - Tests: test9 14/14, test12 10/10.
+
+## 9 Dec 2026 01:30: business verification vs opportunity fit (STAGING ONLY), rollback drill
+Production unchanged: backend v24 (6b73905), frontend 97a01e2.
+### Two independent assessments (branch v3-phase2-preview 2954460, run on staging copy 01:08)
+
+| Business verification | Records |
+|---|---|
+| Confirmed operating business | 22 |
+| Potential operating business | 269 |
+| Unverified business | 303 |
+| Unsuitable / inactive | 33 |
+
+| Opportunity fit | Records |
+|---|---|
+| Strong evidence of payment need | 0 |
+| Potential payment need | 2 |
+| Insufficient evidence | 590 |
+| No demonstrated fit | 35 |
+
+- Licences and accepted payment methods support verification only. A crypto mention never qualifies.
+
+| Company classification | Records |
+|---|---|
+| Confirmed direct merchant | 16 (Sirplay moved to platform path) |
+| Potential direct merchant | 204 |
+| Platform integration candidate | 1 |
+| Formal platform partner | 1 |
+| Unclassified / insufficient evidence | 405 |
+
+- Review priority (0–100) uses only: verified business, operating evidence, payment-need evidence, research quality, eligibility. Keyword counts are not used.
+- Reporting baseline: `source_report` with `baseline:true` counts only "Daily schedule" runs, and records they created, since 2026-12-08T22:00Z (the first v24 run). Editor/manual runs and staging are excluded. Activated never counts platforms. Not deployed.
+### Rollback procedure (tested on staging, 9 Dec 01:24–01:30)
+
+| Step | Action | Staging result |
+|---|---|---|
+| 1 | Restore the exact previous saved source: paste Code.gs from the previous commit into the editor and Save. Scheduled jobs run this saved code. | f04ab63 restored; editor text identical |
+| 2 | Restore the deployed web-app version: Deploy → Manage deployments → Edit → Version: the previous number → Deploy. | v5 → v4 |
+| 3 | Frontend: if index.html changed, `git revert` the merge on main. | Not needed this time (index.html unchanged since 97a01e2) |
+| 4 | Verify: ping (env + sheet name) and an action that exists only in the newer version; check the Triggers page; check an unauthenticated call is refused. | ping OK env=staging; `source_report` now "unknown action" (old code confirmed); 0 triggers, as expected; unauthenticated = "unauthorised" |
+| 5 | Roll forward the same way. | Restored to v5 |
+
+- Production v24 → v23: Code.gs from 97a01e2 + Version 23. Expected triggers: dailyDiscovery (daily, 06:00) and hourlyResearch (hourly).
+### Tests
+Server 218/218 (13 suites, incl. test13 for the assessments + baseline). Browser 95/95 (e2e 27, prod 9, opp 5, v2 27, sup 14, imp 13).

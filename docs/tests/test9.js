@@ -16,4 +16,7 @@ t('Rejected without reason flagged',row(11)[7]==='YES');
 t('suppressed record already Contacted → Suppressed + ambiguous',row(12)[3]==='Suppressed'&&row(12)[7]==='YES');
 t('platform Activated flagged',row(13)[7]==='YES'&&row(13)[5]==='Formal platform partner');
 t('unknown stage flagged with no lifecycle',row(14)[7]==='YES'&&row(14)[3]==='');
+const rc=book.sheets['Lifecycle migration preview · reconciliation'].rows;const val=k=>(rc.find(r=>r[0]===k)||[])[1];
+t('reconciliation: totals before = after = records, no duplicate keys',val('Totals match')==='YES'&&val('Duplicate record keys')===0&&val('Production records counted')===recs.length,JSON.stringify(rc));
+t('reconciliation lists unmapped + ambiguous',val('Unmapped legacy stages')===1&&val('Ambiguous (not migrated automatically)')>=4);
 console.log(R.join('\n'));

@@ -81,6 +81,8 @@ function doPost(e) {
       return out_(screeningSignoff_(body, uname));
     case 'contact_migration_preview': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(false, uname));
     case 'contact_migration_apply': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(true, uname));
+    case 'validation_release': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can release a record from Source Validation.' }); return out_(validationRelease_(body, who, uname));
+    case 'source_report': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(sourceReport_());
     case 'validation_status': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(validationStatus_(body.batch));
     case 'release':
       return out_(suppressionDecision_(body, who, uname, false));
@@ -709,7 +711,7 @@ function researchBatch_(trigger, n) {
     stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
   return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
 }
-function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 30)); if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
+function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 30)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
 
 /* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
 var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],
@@ -814,12 +816,22 @@ function runDiscovery_(trigger) {
         res = src === 'wikidata' ? wikidata_(preset, '') : companiesHouse_(preset, '', props.getProperty('CH_KEY'));
       } catch (e) { err = String(e.message || e).slice(0, 180); if (attempt === 0) Utilities.sleep(4000); }
     }
-    var added = 0, excl = 0, dup = 0;
+    var added = 0, excl = 0, dup = 0, nar = { dormant: 0, overdue: 0, young: 0, inactive: 0, cap: 0, unknown: 0 }, narrow = src === 'ch' && preset === 'gaming';
     (res || []).forEach(function (r) {
       var c = String(r.country || '').toLowerCase();
       if (c === 'united states' || c === 'united states of america' || OFAC_.indexOf(c) >= 0 || (compOn && COMP_RX_.test([r.name, r.industry, r.domain].join(' ')))) { excl++; return; }
       var nn = norm_(r.name), dd = dom_(r.domain);
       if (!nn || names[nn] || (dd && doms[dd])) { dup++; return; }
+      if (narrow) {                                                           // narrowed: only trading, established companies; at most CH_GAMING_MAX a day
+        if (added >= rcfg_('CH_GAMING_MAX', 25)) { nar.cap++; excl++; return; }
+        var pf = chProfile_(r.number);
+        if (!pf || pf.error) { nar.unknown++; excl++; return; }
+        if (pf.status !== 'active') { nar.inactive++; excl++; return; }
+        if (/dormant/i.test(pf.accountsType)) { nar.dormant++; excl++; return; }
+        if (pf.accountsOverdue) { nar.overdue++; excl++; return; }
+        if (pf.created && (Date.now() - Date.parse(pf.created)) < 365 * 864e5) { nar.young++; excl++; return; }
+        r.profile = pf;
+      }
       names[nn] = 1; if (dd) doms[dd] = 1;
       var id = nextId_(usedIds);
       var at = new Date().toISOString();
@@ -831,11 +843,15 @@ function runDiscovery_(trigger) {
         industry: src === 'ch' ? ({ igaming: 'Gambling and betting', forex: 'Forex / securities dealing', gaming: 'Gaming' })[preset] : (r.industry || preset), preset: preset,
         source: 'Live search · ' + r.src, sourceUrl: r.url, file: 'Live search', sources: [{ name: r.src, url: r.url, date: today }],
         discovered: today, lastChecked: today, added: today, stage: 'Discovered', stages: [{ stage: 'Discovered', at: at, by: trigger, role: 'system' }], evidence: ev, notes: '' };
+      if (narrow) {
+        rec.hold = { queue: 'Source Validation', batch: 'CH-gaming-' + today, reason: 'Companies House gaming search: every batch is checked before it can reach Gloria', at: at, by: trigger };
+        rec.evidence.push({ field: 'registration', claim: 'Companies House profile at discovery: ' + r.profile.status + ' · ' + r.profile.type + ' · last accounts ' + (r.profile.lastAccounts || 'none') + ' (' + (r.profile.accountsType || 'n/a') + ')', label: 'VERIFIED FACT', url: r.url, date: today, source: 'discovery filter' });
+      }
       classify_(rec); opportunity_(rec); newLeads.push(rec); added++;
     });
     summary.found += (res || []).length; summary.added += added; summary.excluded += excl; summary.duplicates += dup;
     if (!res) summary.failures.push(src + '/' + preset + ': ' + err);
-    runs.appendRow([new Date().toISOString(), trigger, src === 'ch' ? 'UK Companies House' : 'Wikidata', preset, res ? 'OK' : (/NOT CONNECTED/.test(err) ? 'NOT CONNECTED' : 'FAILED'), (res || []).length, added, excl, dup, err, Math.round((Date.now() - t0) / 1000)]);
+    runs.appendRow([new Date().toISOString(), trigger, src === 'ch' ? 'UK Companies House' : 'Wikidata', preset, res ? 'OK' : (/NOT CONNECTED/.test(err) ? 'NOT CONNECTED' : 'FAILED'), (res || []).length, added, excl, dup, err || (narrow ? 'narrowed: dormant ' + nar.dormant + ', accounts overdue ' + nar.overdue + ', under 1 year old ' + nar.young + ', not active ' + nar.inactive + ', status unknown ' + nar.unknown + ', over daily cap ' + nar.cap : ''), Math.round((Date.now() - t0) / 1000)]);
   });
   Logger.log('Discovery searches done: ' + newLeads.length + ' new leads');
   // Save new leads first, so a slow website never loses the results
@@ -1675,11 +1691,8 @@ function sourceValidationRun_(batch, budgetS, who) {
     V.outcome = out; V.reason = reason; V.nextAction = next; V.review = out === 'Uncertain';
     r.validation = V;
     r.evidence = (r.evidence || []).filter(function (e) { return e.source !== 'source validation'; }).concat(ev);
-    if (out === 'Suitable') {
-      r.hold = null; delete r.hold;
-      r.stages = (r.stages || []).concat([{ stage: 'Gloria Review', at: new Date().toISOString(), by: 'Source validation (rules) · run by ' + who, role: 'system', reason: reason, next: next }]);
-      r.stage = 'Gloria Review'; r.gloriaNext = next;
-    } else if (out === 'Unsuitable') { r.hold.state = 'reviewed · unsuitable'; }
+    if (out === 'Suitable') { r.hold.state = 'reviewed · suitable, awaiting manual approval'; V.recommend = 'Gloria Review'; }   // never moves to Gloria by itself
+    else if (out === 'Unsuitable') { r.hold.state = 'reviewed · unsuitable'; }
     else { r.hold.state = 'reviewed · needs manual review'; }
     st.getRange(row + 1, 2, 1, 3).setValues([[JSON.stringify(r), 'Source validation', Date.now()]]);
     done++;
@@ -1729,6 +1742,46 @@ function lifecycleMigrationPreview(tabName) {
   }
   var b = book_(), name = tabName || 'Lifecycle migration preview', sh = b.getSheetByName(name); if (sh) b.deleteSheet(sh); sh = b.insertSheet(name);
   sh.getRange(1, 1, out.length, out[0].length).setValues(out); sh.setFrozenRows(1);
+  // Reconciliation: every record exactly once, before (legacy stage) vs after (lifecycle), synthetic excluded
+  var keys = {}, dupKeys = 0, before = {}, after = {}, real = 0, synth = 0, ambN = 0, unm = 0;
+  for (var j = 1; j < out.length; j++) { var o = out[j]; if (keys[o[0]]) dupKeys++; keys[o[0]] = 1; if (o[10] === 'yes') { synth++; continue; } real++;
+    before[o[2] || '(none)'] = (before[o[2] || '(none)'] || 0) + 1; var af = o[9] === 'yes' ? o[3] : 'Stays at legacy stage (manual decision)'; after[af] = (after[af] || 0) + 1; if (o[7] === 'YES') ambN++; if (!o[3]) unm++; }
+  var rec = [['Reconciliation', 'Count'], ['Store rows read (lead records)', out.length - 1], ['Duplicate record keys', dupKeys], ['Synthetic test records (excluded from totals)', synth], ['Production records counted', real], ['Ambiguous (not migrated automatically)', ambN], ['Unmapped legacy stages', unm], ['', ''], ['BEFORE: legacy stage', 'Records']];
+  Object.keys(before).sort().forEach(function (k) { rec.push([k, before[k]]); }); var bt = 0; Object.keys(before).forEach(function (k) { bt += before[k]; }); rec.push(['Total before', bt]); rec.push(['', '']); rec.push(['AFTER: proposed lifecycle', 'Records']);
+  Object.keys(after).sort().forEach(function (k) { rec.push([k, after[k]]); }); var at = 0; Object.keys(after).forEach(function (k) { at += after[k]; }); rec.push(['Total after', at]); rec.push(['', '']); rec.push(['Totals match', bt === at && bt === real ? 'YES' : 'NO']);
+  var rn = name + ' · reconciliation', rs = b.getSheetByName(rn); if (rs) b.deleteSheet(rs); rs = b.insertSheet(rn); rs.getRange(1, 1, rec.length, 2).setValues(rec);
   Logger.log('PREVIEW ' + JSON.stringify({ rows: out.length - 1, ambiguous: amb, mapping: sum }));
   return { rows: out.length - 1, ambiguous: amb, mapping: sum };
+}
+
+function openValidation_() { var rows = sheet_('Store', STORE).getDataRange().getValues(), b = {}; for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (v && v.hold && v.hold.queue === 'Source Validation' && !(v.validation && v.validation.done)) b[v.hold.batch] = 1; } return Object.keys(b); }
+/** The only way out of Source Validation into Gloria's queue: Max or admin, with a reason. */
+function validationRelease_(body, who, uname) {
+  var reason = String(body.reason || '').trim(); if (reason.length < 5) return { ok: false, error: 'A reason is required.' };
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), k = 'lead:' + body.id;
+  for (var i = 1; i < rows.length; i++) { if (rows[i][0] !== k) continue; var v = safeParse_(rows[i][1]); if (!v || !v.hold) return { ok: false, error: 'Not in Source Validation.' };
+    var now = new Date().toISOString(), h = v.hold; v.holdHistory = (v.holdHistory || []).concat([{ released: now, by: uname, role: who.role, reason: reason, hold: h }]); delete v.hold;
+    if (body.toGloria) { v.stages = (v.stages || []).concat([{ stage: 'Gloria Review', at: now, by: uname, role: who.role, reason: reason }]); v.stage = 'Gloria Review'; }
+    st.getRange(i + 1, 2, 1, 3).setValues([[JSON.stringify(v), uname, Date.now()]]);
+    sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', 'source validation release', k + ' · ' + (v.name || '') + (body.toGloria ? ' → Gloria Review' : '') + ' · ' + reason]);
+    return { ok: true, lead: v }; }
+  return { ok: false, error: 'Lead not found' };
+}
+var QUAL_STAGES_ = { 'Gloria Validated': 1, 'Max Approval': 1, 'Outreach Approved': 1, 'Contacted': 1, 'Interested': 1, 'Sales Qualified': 1, 'Activated': 1 };
+/** Source-level quality: discovery counts from Runs, outcomes from the records themselves. */
+function sourceReport_() {
+  var R = {}, key = function (src, preset) { var k = src + ' · ' + (preset || '-'); if (!R[k]) R[k] = { source: k, runs: 0, discovered: 0, added: 0, duplicates: 0, excluded: 0, records: 0, identified: 0, operators: 0, platforms: 0, unsuitable: 0, qualified: 0, held: 0 }; return R[k]; };
+  lastRows_('Runs', 2000).forEach(function (r) { if (!/^(Daily schedule|Editor run|Manual)/.test(String(r[1])) || !/Wikidata|Companies House/.test(String(r[2]))) return; var o = key(r[2], r[3]); o.runs++; o.discovered += Number(r[5]) || 0; o.added += Number(r[6]) || 0; o.excluded += Number(r[7]) || 0; o.duplicates += Number(r[8]) || 0; });
+  var rows = sheet_('Store', STORE).getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || v.file !== 'Live search') continue;
+    var src = /Companies House/.test(v.source || '') ? 'UK Companies House' : /Wikidata/.test(v.source || '') ? 'Wikidata' : (v.source || 'Other'); var o = key(src, v.preset); o.records++;
+    var Vd = v.validation || {}, ds = v.domainSource || {};
+    if (v.domain && (/registry|confirm/i.test(ds.method || '') || ds.confidence === 'High' || v.researchStatus === 'evidence')) o.identified++;
+    if ((Vd.type === 'Gambling operator' && Vd.typeConfidence !== 'Low') || ((v.site || {}).licences || []).length) o.operators++;
+    if (v.entityType === 'platform' || v.integration === 'PLATFORM INTEGRATION CANDIDATE' || Vd.kind === 'Platform-partner candidate') o.platforms++;
+    if (Vd.outcome === 'Unsuitable' || v.stage === 'Rejected') o.unsuitable++;
+    if (QUAL_STAGES_[v.stage]) o.qualified++;
+    if (v.hold) o.held++; }
+  var list = Object.keys(R).map(function (k) { var o = R[k]; o.duplicateRate = o.discovered ? Math.round(o.duplicates / o.discovered * 100) : 0; return o; });
+  return { ok: true, at: new Date().toISOString(), sources: list, note: 'discovered/duplicates/excluded come from scheduled and manual discovery runs; the other columns are counted from the current records. "Identified" means an official website confirmed by registry number, human confirmation or research evidence. "Operators" need a licence on the website or a website-confirmed gambling business; registry codes alone do not count.' };
 }

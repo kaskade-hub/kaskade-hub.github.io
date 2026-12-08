@@ -1,0 +1,6 @@
+Company,Website,Email,Phone,Contact,Status,Notes
+Synthfix Alpha Holdings,www.synthfix-alpha.co.uk,ann@synthfix-alpha.co.uk,+44 20 7946 0101,Ann Example,Customer,SYNTHETIC row 1
+Synthfix Beta,synthfix-beta.com,,,Bob Example,Rejected,SYNTHETIC row 2
+,,not-an-email,,,,SYNTHETIC invalid row
+Synthfix Gamma,synthfix-gamma.io,cara@gmail.com,,Cara Example,In discussion,SYNTHETIC row 4
+Synthfix Alpha Holdings,www.synthfix-alpha.co.uk,ann@synthfix-alpha.co.uk,+44 20 7946 0101,Ann Example,Customer,SYNTHETIC duplicate of row 1

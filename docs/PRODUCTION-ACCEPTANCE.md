@@ -330,3 +330,51 @@ Production smoke test: release/screen without a code returns "unauthorised".
   These were followed by a "Daily schedule · research" batch (10 sites, OK).
 - Latest hourly research: 8 Dec 06:35 Taipei, OK (5 sites). It has run every hour without failure since 7 Dec.
 - Store: 627 leads (512 + 115 new), 0 duplicate ids.
+## V3 Phase 0 + Phase 1 — STAGING ONLY (7 Dec 2026, 22:20 Taipei). Production NOT changed.
+Production stays on backend v21 / frontend deea9cf. Branch `v3-phase0-1` (commit 1194002).
+
+### Phase 0: staging
+- Staging Apps Script project "Kaskade Hub sync — STAGING" (separate project, own script properties, own access codes, no scheduled jobs except the self-removing import worker). Web app version 3.
+- Staging sheet "Kaskade Hub — STAGING data (test only)", a copy of production taken 7 Dec 21:35. The copied access-code tab and backup tabs were deleted from the copy, and new staging-only codes were issued.
+- Staging page: naekitakadoportfolio.github.io/kaskade-staging/ (noindex). It shows a STAGING banner.
+- Guards (code):
+  - The server refuses to open the production sheet when ENV=staging.
+  - Staging never sends email; it logs instead.
+  - Every response carries `env`.
+  - The page checks the backend's environment before sending any code. Tested live: the staging page pointed at the production URL showed "Blocked … Nothing was sent", and only the public `qstatus` probe went out.
+- Production untouched (verified): Store 568 rows and Activity 375 rows before and after; no import, contact or synthetic entries.
+
+### Phase 1: what was built (staging)
+- Contacts: separate `contact:` records linked to a company, each with its own person-level suppression. Company single-contact fields are unchanged. A contact migration preview/apply (admin) exists; it is idempotent and has not been applied on production.
+- Matching (each match carries a level, a confidence and a reason):
+
+| Level | Confidence | Rule |
+|---|---|---|
+| Exact | ≥95 | Same email, phone or registrable website domain |
+| Probable | 75–90 | Corporate email domain = historical website/email domain, or identical normalised name |
+| Uncertain | 40–70 | Similar name, parent/subsidiary containment, same name in another country, or the same person at another company |
+
+  Uncertain matches stay suppressed but are flagged for manual review; they are never merged. Free-mail and shared hosting domains are excluded. Generic words and words used across many names are ignored.
+- Server-side import:
+  - Flow: stage (chunked, retry-safe) → preview with a row-level report → commit → screened.
+  - A time-driven worker continues and screens on its own and removes itself when done.
+  - Company and contact IDs are deterministic, so a retried row cannot create a duplicate.
+  - Original rows are kept in an "Import rows" tab, and each record keeps `original`.
+- Outreach: suppression is re-checked at outreach approval and at a new "record outreach action" step (nothing is sent). A human release is respected; only a new match re-suppresses.
+- Screening: shown as NOT YET IMPORTED, then IN PROGRESS, then COMPLETE. COMPLETE only after a real (non-synthetic) file has been screened and Max or admin signs it off. Synthetic data never counts.
+
+### Tests (executed)
+- Server harness: test 36, test2 23, test3 13, test4 15, test5 21, test6 42 (Phase 1), test7 2 (env guard): all pass.
+- Browser (local staging harness): e2e 27, prod 9, opp 5, v2 27, sup 14, imp 13: all pass.
+- On the REAL staging Apps Script:
+  - Server refused Gloria (import, release, website, screen, sign-off, delete) and Max (contact migration). Unauthenticated calls were refused.
+  - 6 concurrent overlapping uploads staged each row once (LockService).
+  - Preview found the invalid and repeat rows.
+  - A 260-row commit with the browser aborted after 3 s was completed and screened by the time-driven worker over about 12 minutes. After optimisation, 200 rows took about 2 minutes.
+- Spec-driven test changes: the e2e import steps now go through preview → commit; the sup screening label now reads IN PROGRESS.
+
+### Limitations / open
+- Staging runs on the newer Apps Script runtime; production uses the legacy runtime. The code is written for both.
+- Name matching is deliberately cautious: re-ordered or near-identical names go to review.
+- Max's real files are needed to tune matching; screening is not complete.
+- Rollback: nothing deployed to production. Delete the staging project, sheet and page to remove Phase 0.

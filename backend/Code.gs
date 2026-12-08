@@ -46,7 +46,7 @@ function setup() {
 }
 
 function doGet() {
-  return out_({ ok: true, service: 'Kaskade Hub team sync' });
+  return out_({ ok: true, service: 'Kaskade Hub team sync', env: env_() });
 }
 
 function doPost(e) {
@@ -62,7 +62,7 @@ function doPost(e) {
   if (!who) return out_({ ok: false, error: 'unauthorised' });
   const uname = who.name;
   switch (body.action) {
-    case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now(), user: who, version: 2 });
+    case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now(), user: who, version: 2, env: env_() });
     case 'pull': return out_(pull_(Number(body.since) || 0));
     case 'push': return out_(push_(uname, body.items || [], who));
     case 'research': return out_(research_(uname, body));
@@ -70,6 +70,18 @@ function doPost(e) {
     case 'discover':
       if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can start discovery.' });
       return out_(runDiscovery_('Manual · ' + uname));
+    case 'import_stage': if (!canImport_(who)) return out_(noImport_()); return out_(importStage_(body, uname));
+    case 'import_preview': if (!canImport_(who)) return out_(noImport_()); return out_(importPreview_(body.bid));
+    case 'import_commit': if (!canImport_(who)) return out_(noImport_()); return out_(importCommit_(body.bid, uname));
+    case 'import_status': if (!canImport_(who)) return out_(noImport_()); return out_(importStatus_(body.bid));
+    case 'import_rows': if (!canImport_(who)) return out_(noImport_()); return out_(importRowsReport_(body.bid));
+    case 'outreach_log': return out_(outreachLog_(body, who, uname));
+    case 'screening_signoff':
+      if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Only Max or an administrator can sign off screening.' });
+      return out_(screeningSignoff_(body, uname));
+    case 'contact_migration_preview': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(false, uname));
+    case 'contact_migration_apply': if (who.role !== 'admin') return out_({ ok: false, error: 'Admin only.' }); return out_(contactMigration_(true, uname));
+    case 'validation_status': if (who.role !== 'admin' && who.role !== 'max') return out_({ ok: false, error: 'Admin or Max only.' }); return out_(validationStatus_(body.batch));
     case 'release':
       return out_(suppressionDecision_(body, who, uname, false));
     case 'suppress':
@@ -136,6 +148,12 @@ function push_(user, items, who) {
           else if (prev) delete it.v.suppression;
           else { if (!SUPIDX_) SUPIDX_ = supIndex_(rows); var sp = suppressionFor_(it.v, SUPIDX_); if (sp) it.v.suppression = sp; else delete it.v.suppression; }
           if (prev && prev.integration) it.v.integration = prev.integration;
+          if (prev) { if (prev.hold) it.v.hold = prev.hold; else delete it.v.hold; if (prev.validation) it.v.validation = prev.validation; }   // source-validation hold: only the validation run or admin action changes it
+          if (prev && !prev.suppression && it.v.suppression) { prev.suppression = it.v.suppression; storeSet_(k, prev, 'Suppression check'); } // kept even if this push is rejected
+        }
+        if (it.v && prev && it.v.stage && it.v.stage !== prev.stage && OUTREACH_STAGES_[it.v.stage] && !(it.v.suppression && it.v.suppression.suppressed)) {
+          var fresh = recheck_(k, it.v, prev, rows);                    // re-check at the moment of approval, against current data
+          if (fresh) { it.v.suppression = fresh; prev.suppression = fresh; storeSet_(k, prev, 'Suppression re-check'); }
         }
         var why = stageCheck_(prev, it.v, who) || websiteGuard_(prev, it.v, who);
         if (why) { rejected.push(k + ': ' + why); return; }
@@ -256,11 +274,11 @@ function sendEmails_(rec) {
     const opts = { name: clean_(cfg.senderName || 'Kaskade', 60) };
     if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cfg.replyTo || '')) opts.replyTo = cfg.replyTo;
     if (cfg.autoReply && cfg.replySubject && cfg.replyBody) {
-      MailApp.sendEmail(rec.inbound.email, fill_(cfg.replySubject, rec).slice(0, 200), fill_(cfg.replyBody, rec), opts);
+      mail_(rec.inbound.email, fill_(cfg.replySubject, rec).slice(0, 200), fill_(cfg.replyBody, rec), opts);
     }
     const team = String(cfg.notify || '').split(/[,;\s]+/).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).slice(0, 5);
     if (team.length) {
-      MailApp.sendEmail(team.join(','), 'New merchant application: ' + rec.name,
+      mail_(team.join(','), 'New merchant application: ' + rec.name,
         'Company: ' + rec.name + '\nWebsite: ' + rec.domain + '\nCountry: ' + rec.country + '\nIndustry: ' + rec.industry +
         '\nMonthly volume: ' + rec.inbound.volume + '\nPayment methods: ' + rec.inbound.methods + '\nCrypto: ' + rec.inbound.crypto +
         '\nContact: ' + rec.contact + ' (' + rec.role + ')\nEmail: ' + rec.inbound.email + '\n\n' + rec.notes +
@@ -272,12 +290,22 @@ function sendEmails_(rec) {
 }
 
 function testEmail() {
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Kaskade Hub email test', 'Email sending works.');
+  mail_(Session.getEffectiveUser().getEmail(), 'Kaskade Hub email test', 'Email sending works.');
 }
 
 function book_() {
-  const id = SHEET_ID || PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  var pr = PropertiesService.getScriptProperties();
+  const id = SHEET_ID || pr.getProperty('SHEET_ID');
+  // Staging guard: a staging project must never open the production sheet (PROD_SHEET_ID is set only in staging's properties).
+  if (env_() === 'staging' && (!id || id === pr.getProperty('PROD_SHEET_ID'))) throw new Error('Staging is not allowed to use the production sheet.');
   return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+/** 'staging' when the ENV script property says so; anything else is production. */
+function env_() { return PropertiesService.getScriptProperties().getProperty('ENV') === 'staging' ? 'staging' : 'production'; }
+/** Staging never emails anyone: it logs what it would have sent. */
+function mail_(to, subject, body, opt) {
+  if (env_() === 'staging') { try { sheet_('Activity', ACTIVITY).appendRow([new Date(), 'STAGING', 'email suppressed', 'to ' + to + ': ' + subject]); } catch (e) {} return; }
+  MailApp.sendEmail(to, subject, body, opt || {});
 }
 
 function sheet_(name, headers) {
@@ -292,6 +320,7 @@ function sheet_(name, headers) {
 }
 
 function out_(obj) {
+  if (obj && typeof obj === 'object' && !obj.env) obj.env = env_();
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -533,6 +562,8 @@ function stageCheck_(prev, next, who) {
   if (!next || typeof next !== 'object') return '';
   var ps = prev && prev.stage, ns = next.stage;
   if (ns && ns !== ps && STAGE_ROLE[ns] && STAGE_ROLE[ns].indexOf(who.role) < 0) return 'only ' + STAGE_ROLE[ns].join(' or ') + ' can move a lead to ' + ns;
+  var hold = prev && prev.hold;
+  if (hold && ns && ns !== ps && !HOLD_OK_[ns]) return 'held in the ' + hold.queue + ' queue (' + hold.reason + '): it cannot move to ' + ns + ' until the review releases it';
   var sup = (next.suppression || (prev && prev.suppression));
   if (sup && sup.suppressed && ns && ns !== ps && OUTREACH_STAGES_[ns]) return 'suppressed contact (' + sup.status + '): it cannot move to ' + ns + ' until Max or an administrator releases it with a reason';
   var pa = prev && prev.max && prev.max.approval, na = next.max && next.max.approval;
@@ -1021,12 +1052,13 @@ function platformProbe_(domain) {
  * company's registered number from Companies House (UK companies must show it on their website). If only the name
  * matches, it goes to manual review and is NOT assigned. Every candidate keeps its URL, date, confidence and reason.
  */
-function recoverWebsites_(trigger, n) {
+function recoverWebsites_(trigger, n, onlyId) {
   var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), todo = [], today = new Date().toISOString().slice(0, 10), t0 = Date.now();
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]);
     if (!v || v.domain || v.file !== 'Live search' || (v.recovery && v.recovery.at)) continue;
+    if (onlyId && String(v.id) !== String(onlyId)) continue;
     todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });
@@ -1066,7 +1098,7 @@ function recoverWebsites_(trigger, n) {
     st.getRange(todo[k].row, 1, 1, 4).setValues([['lead:' + r.id, JSON.stringify(r), trigger, Date.now()]]);
     done++;
   }
-  sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website recovery', '', 'OK', done, stats.assigned, 0, 0, 'assigned ' + stats.assigned + ', needs review ' + stats.review + ', none found ' + stats.none, Math.round((Date.now() - t0) / 1000)]);
+  if (!onlyId) sheet_('Runs', RUNS).appendRow([new Date().toISOString(), trigger, 'Website recovery', '', 'OK', done, stats.assigned, 0, 0, 'assigned ' + stats.assigned + ', needs review ' + stats.review + ', none found ' + stats.none, Math.round((Date.now() - t0) / 1000)]);
   return { ok: true, checked: done, stats: stats, remaining: Math.max(0, todo.length - done) };
 }
 /** Before a big change: copies the Store tab to a dated backup tab in the same private sheet. */
@@ -1154,7 +1186,7 @@ function supStatus_(v) {
   if (/lost|closed lost|churn/.test(st)) return 'LOST OPPORTUNITY';
   return 'STATUS UNKNOWN';
 }
-function supIndex_(rows) {
+function supIndexV1_(rows) {
   var ix = { email: {}, phone: {}, domain: {}, name: {}, person: {}, list: [] };
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
@@ -1169,10 +1201,14 @@ function supIndex_(rows) {
   }
   return ix;
 }
+var GENERIC_ = /\b(gaming|games?|casino|casinos|bet|bets|betting|sports?|group|global|international|intl|solutions?|technolog(y|ies)|tech|media|digital|payments?|pay|holdings?|services?|trading|capital|markets?|fx|forex|systems?|software|labs?|entertainment|interactive|online|ventures?|partners?|company|co|enterprises?|network|limited|synthetic|africa|europe|asia|uk|usa|eu)\b/g;
+function coreName_(n, freq) { var t = String(n || '').replace(GENERIC_, ' ').replace(/\s+/g, ' ').trim(); if (freq) t = t.split(' ').filter(function (w) { return !freq[w]; }).join(' '); return t; }
+/** Words used by many names in the index (e.g. a common brand suffix in Max's files) are treated as generic, so they cannot create matches on their own. */
+function freqWords_(list) { var c = {}, out = {}, n = list.length; list.forEach(function (x) { var seen = {}; String(x.n || '').split(' ').forEach(function (w) { if (w && !seen[w]) { seen[w] = 1; c[w] = (c[w] || 0) + 1; } }); }); var lim = Math.max(5, Math.ceil(n * 0.02)); for (var w in c) if (c[w] >= lim) out[w] = 1; return out; }
 function dice_(a, b) { var bg = function (t) { t = t.replace(/ /g, ''); var m = {}, n = 0; for (var i = 0; i < t.length - 1; i++) { var k = t.slice(i, i + 2); m[k] = (m[k] || 0) + 1; n++; } return [m, Math.max(1, n)]; };
   var A = bg(a), B = bg(b), o = 0; for (var k in A[0]) o += Math.min(A[0][k], B[0][k] || 0); return 2 * o / (A[1] + B[1]); }
 /** Returns the suppression to apply to a record, or null when it does not match any historical contact. */
-function suppressionFor_(v, ix) {
+function suppressionForV1_(v, ix) {
   var today = new Date().toISOString().slice(0, 10);
   if (isSupSource_(v)) return { suppressed: true, status: supStatus_(v), reason: 'Imported from Max\'s historical contacts: suppressed until reviewed', source: (v.sources && v.sources[0] && v.sources[0].name) || v.source || 'Historical import', date: today, reviewer: '', history: [] };
   var hit = null, how = '';
@@ -1191,19 +1227,21 @@ function suppressionFor_(v, ix) {
 }
 /** Re-screens every non-historical record against the historical contacts. Never removes an existing suppression. */
 function screenAll_(uname) {
-  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), ix = supIndex_(rows), n = 0, hist = 0;
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), ix = supIndex_(rows), n = 0, hist = 0, synth = 0, now = Date.now();
+  var put = function (i, v) { st.getRange(i + 1, 2, 1, 3).setValues([[JSON.stringify(v), 'Screening', now]]); n++; };
   for (var i = 1; i < rows.length; i++) {
-    if (!/^lead:/.test(rows[i][0])) continue;
+    if (!/^(lead|contact):/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]); if (!v) continue;
-    if (isSupSource_(v)) { hist++; if (!v.suppression) { v.suppression = suppressionFor_(v, ix); st.getRange(i + 1, 2).setValue(JSON.stringify(v)); n++; } continue; }
-    if (v.suppression) continue;
+    if (isSupSource_(v)) { if (isSynthOnly_(v)) synth++; else hist++; if (!v.suppression) { v.suppression = suppressionFor_(v, ix); put(i, v); } continue; }
+    if (v.suppression) continue;                                   // never removes or overrides an existing suppression or a human release
     var sp = suppressionFor_(v, ix);
-    if (sp) { v.suppression = sp; st.getRange(i + 1, 2).setValue(JSON.stringify(v)); n++; }
+    if (sp) { v.suppression = sp; put(i, v); }
   }
-  var cfg = { imported: hist > 0, historicalRecords: hist, screenedAt: new Date().toISOString(), by: uname };
+  var cfg = storeGet_('cfg:screening') || {};
+  cfg.imported = hist > 0; cfg.historicalRecords = hist; cfg.syntheticRecords = synth; cfg.screenedAt = new Date().toISOString(); cfg.by = uname; if (!hist) cfg.complete = false;
   setStore_('cfg:screening', cfg, uname);
-  sheet_('Activity', ACTIVITY).appendRow([new Date(), uname, 'screen', 'historical contacts: ' + hist + ' · newly suppressed: ' + n]);
-  return { ok: true, historical: hist, newlySuppressed: n, cfg: cfg };
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), uname, 'screen', 'historical records: ' + hist + (synth ? ' (+' + synth + ' synthetic test records)' : '') + ' · newly suppressed: ' + n]);
+  return { ok: true, historical: hist + synth, real: hist, synthetic: synth, newlySuppressed: n, cfg: cfg };
 }
 function setStore_(k, v, who) {
   var st = sheet_('Store', STORE), rows = st.getDataRange().getValues();
@@ -1223,9 +1261,439 @@ function suppressionDecision_(body, who, uname, suppress) {
     var prev = r.suppression || { suppressed: false, history: [] }, now = new Date().toISOString();
     if (!suppress && !prev.suppressed) return { ok: false, error: 'This record is not suppressed.' };
     var h = (prev.history || []).concat([{ action: suppress ? 'suppress' : 'release', previousStatus: prev.status || '', status: suppress ? body.status : prev.status, by: uname, role: who.role, at: now, reason: reason }]);
-    r.suppression = { suppressed: !!suppress, status: suppress ? body.status : prev.status, reason: suppress ? reason : prev.reason, source: prev.source || 'Manual', date: prev.date || now.slice(0, 10), reviewer: uname, reviewedAt: now, releaseReason: suppress ? '' : reason, matchedTo: prev.matchedTo, match: prev.match, history: h };
+    var ns = {}; for (var f in prev) ns[f] = prev[f];                         // keep every match detail (level, confidence, reasons, matchedKey)
+    ns.suppressed = !!suppress; ns.status = suppress ? body.status : prev.status; ns.reason = suppress ? reason : prev.reason; ns.source = prev.source || 'Manual'; ns.date = prev.date || now.slice(0, 10);
+    ns.reviewer = uname; ns.reviewedAt = now; ns.releaseReason = suppress ? '' : reason; ns.review = false; ns.history = h;
+    r.suppression = ns;
     st.getRange(row, 1, 1, 4).setValues([[k, JSON.stringify(r), uname, Date.now()]]);
     sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', suppress ? 'suppress' : 'release suppression', k + ' · ' + (r.name || '') + ' · status: ' + (r.suppression.status || '') + ' · reason: ' + reason]);
     return { ok: true, lead: r };
   } finally { lock.releaseLock(); }
+}
+
+/* =====================================================================================
+ * V3 Phase 1 — suppression matching v2, contacts, server-side imports
+ * ===================================================================================== */
+var FREE_MAIL_ = /^(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|yandex|zoho|qq|163|126|sina|naver|hey|fastmail|tutanota|web|t-online|orange|free|laposte|libero|seznam|wp|o2|btinternet|sky|comcast|verizon|att)\.[a-z.]+$/;
+var SHARED_HOST_ = /(^|\.)(wixsite\.com|wordpress\.com|blogspot\.[a-z.]+|shopify\.com|myshopify\.com|github\.io|herokuapp\.com|netlify\.app|vercel\.app|linktr\.ee|facebook\.com|linkedin\.com|instagram\.com|t\.me|telegram\.me|carrd\.co|squarespace\.com|webflow\.io|google\.com|sites\.google\.com|notion\.site|medium\.com|substack\.com)$/;
+var SLD2_ = /\.(co|com|org|net|gov|ac|ltd|plc|me)\.(uk|au|za|nz|br|mt|cy|jp|in|sg|hk|my|ph|tr|mx|ar|ng|ke|il|kr|tw|id|th|vn)$/;
+/** Website → registrable domain ("https://www.shop.betco.co.uk/x" → "betco.co.uk"). Shared hosts keep their full host and are flagged. */
+function normDomain_(d) {
+  var h = String(d || '').toLowerCase().trim().replace(/^[a-z]+:\/\//, '').replace(/^www\d?\./, '').split(/[\/?#:\s]/)[0].replace(/\.$/, '');
+  if (!h || h.indexOf('.') < 0) return { d: '', shared: false };
+  if (SHARED_HOST_.test(h)) return { d: h, shared: true };
+  var parts = h.split('.'), n = SLD2_.test(h) ? 3 : 2;
+  return { d: parts.slice(-n).join('.'), shared: false };
+}
+function normEmail_(e) { e = String(e || '').toLowerCase().trim(); return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(e) ? e : ''; }
+function emailDomain_(e) { var d = (e.split('@')[1] || ''); return { d: normDomain_(d).d, free: FREE_MAIL_.test(d) || FREE_MAIL_.test(normDomain_(d).d), shared: normDomain_(d).shared }; }
+/** Phone → digits with international prefix removed; key is the last 9 digits (enough to be specific, robust to +44 / 0 prefixes). */
+function normPhone_(p) { var d = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, ''); d = d.replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; }
+function normPerson_(n) { return String(n || '').toLowerCase().replace(/\b(mr|mrs|ms|dr|miss|sir)\.?\b/g, ' ').replace(/[^a-zÀ-ɏ ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function recEmails_(r) { var out = [], t = [r.email, r.contactEmail].concat((r.contacts || []).map(function (c) { return c.email; })).join(' ') + ' ' + (r.original ? JSON.stringify(r.original) : '');
+  (t.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || []).forEach(function (e) { e = normEmail_(e); if (e && out.indexOf(e) < 0) out.push(e); }); return out; }
+function recPhones_(r) { var out = [], t = [r.phone, r.contactPhone].concat((r.contacts || []).map(function (c) { return c.phone; })).join(' ') + ' ' + (r.original ? JSON.stringify(r.original) : '');
+  (t.match(/\+?\d[\d\s().-]{6,}\d/g) || []).forEach(function (p) { p = normPhone_(p); if (p && out.indexOf(p) < 0) out.push(p); }); return out; }
+
+/** Index of every suppression source: historical companies (company keys) and historical contacts (person keys). */
+function supIndex_(rows) {
+  var ix = { email: {}, phone: {}, domain: {}, mailDomain: {}, name: {}, person: {}, list: [] };
+  var add = function (m, k, ref) { if (k && !m[k]) m[k] = ref; };
+  for (var i = 1; i < rows.length; i++) {
+    var key = rows[i][0]; if (!/^(lead|contact):/.test(key)) continue;
+    var v = safeParse_(rows[i][1]); if (!isSupSource_(v)) continue;
+    var isContact = /^contact:/.test(key);
+    var ref = { key: key, id: v.id, name: isContact ? (v.companyName || v.name) : v.name, person: isContact ? v.name : (v.contact || ''), status: (v.suppression && v.suppression.status) || supStatus_(v), country: v.country || '' };
+    recEmails_(v).forEach(function (e) { add(ix.email, e, ref); var ed = emailDomain_(e); if (!ed.free && !ed.shared) add(ix.mailDomain, ed.d, ref); });
+    recPhones_(v).forEach(function (p) { add(ix.phone, p, ref); });
+    if (!isContact) { var nd = normDomain_(v.domain); if (nd.d && !nd.shared) add(ix.domain, nd.d, ref); var nn = supNorm_(v.name); if (nn) { add(ix.name, nn, ref); ix.list.push({ n: nn, ref: ref }); } }
+    var pn = normPerson_(isContact ? v.name : v.contact); if (pn && pn.indexOf(' ') > 0) add(ix.person, pn, ref);
+  }
+  return ix;
+}
+/**
+ * All matches between a record and the historical index, each with level, confidence and a specific reason.
+ * exact (≥95): same email · same phone · same website domain
+ * probable (75–90): corporate email domain = historical website/email domain · identical company name
+ * uncertain (40–70): similar name · one name inside the other (parent/subsidiary) · same person at another company · identical name in another country
+ */
+function matchAll_(v, ix) {
+  var m = [], push = function (level, conf, scope, why, ref) { m.push({ level: level, confidence: conf, scope: scope, reason: why, ref: ref }); };
+  recEmails_(v).forEach(function (e) {
+    if (ix.email[e]) push('exact', 100, 'contact', 'Same email address ' + e, ix.email[e]);
+    var ed = emailDomain_(e);
+    if (!ed.free && !ed.shared) { if (ix.domain[ed.d]) push('probable', 85, 'company', 'Email domain ' + ed.d + ' is the website of historical company ' + ix.domain[ed.d].name, ix.domain[ed.d]);
+      else if (ix.mailDomain[ed.d] && !ix.email[e]) push('probable', 80, 'company', 'Email domain ' + ed.d + ' is used by a historical contact at ' + ix.mailDomain[ed.d].name, ix.mailDomain[ed.d]); }
+  });
+  recPhones_(v).forEach(function (p) { if (ix.phone[p]) push('exact', 95, 'contact', 'Same phone number (…' + p.slice(-4) + ')', ix.phone[p]); });
+  var nd = normDomain_(v.domain);
+  if (nd.d && !nd.shared && ix.domain[nd.d]) push('exact', 95, 'company', 'Same website domain ' + nd.d, ix.domain[nd.d]);
+  if (nd.d && !nd.shared && ix.mailDomain[nd.d] && !ix.domain[nd.d]) push('probable', 80, 'company', 'Website ' + nd.d + ' is the email domain of a historical contact at ' + ix.mailDomain[nd.d].name, ix.mailDomain[nd.d]);
+  var n = supNorm_(v.name);
+  if (n && ix.name[n]) { var r0 = ix.name[n];
+    if (v.country && r0.country && cn_(v.country) !== cn_(r0.country)) push('uncertain', 60, 'company', 'Same company name as ' + r0.name + ' but a different country (' + v.country + ' vs ' + r0.country + '): could be a sister company', r0);
+    else push('probable', 80, 'company', 'Identical company name ' + r0.name, r0); }
+  if (n && !ix.freq) ix.freq = freqWords_(ix.list);
+  if (n) ix.list.forEach(function (x) {
+    if (!x.n || x.n === n) return;
+    var cn1 = coreName_(n, ix.freq), cn2 = coreName_(x.n, ix.freq); if (cn1.length < 4 || cn2.length < 4) return;   // ignore names that are only generic words
+    var a = ' ' + n + ' ', b = ' ' + x.n + ' ', ca = ' ' + cn1 + ' ', cb = ' ' + cn2 + ' ';
+    if (ca.indexOf(cb) >= 0 || cb.indexOf(ca) >= 0) { push('uncertain', 55, 'company', 'Name contains or is contained in historical company ' + x.ref.name + ' (possible parent or subsidiary)', x.ref); return; }
+    var sc = dice_(cn1, cn2); if (sc >= 0.7) push('uncertain', Math.round(sc * 70), 'company', Math.round(sc * 100) + '% similar name to historical company ' + x.ref.name, x.ref);
+  });
+  var pn = normPerson_(v.contact || (v.companyId ? v.name : ''));
+  if (pn && ix.person[pn]) { var rp = ix.person[pn];
+    if (!m.some(function (x) { return x.ref.key === rp.key && x.level !== 'uncertain'; })) push('uncertain', 45, 'contact', 'Same person name (' + pn + ') as a historical contact at ' + rp.name + ': may have changed employer', rp); }
+  var order = { exact: 0, probable: 1, uncertain: 2 };
+  m.sort(function (a, b) { return order[a.level] - order[b.level] || b.confidence - a.confidence; });
+  return m;
+}
+function cn_(c) { return String(c || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^(uk|gb|greatbritain|england)$/, 'unitedkingdom'); }
+/** Suppression to apply from the matches (strongest wins). Uncertain stays suppressed but flagged for review; it is never a confirmed duplicate. */
+function suppressionFor_(v, ix) {
+  var today = new Date().toISOString().slice(0, 10);
+  if (isSupSource_(v)) return { suppressed: true, scope: (v.companyKey || v.companyId) ? 'contact' : 'company', level: 'source', confidence: 100, status: supStatus_(v), reason: 'Imported from Max\'s historical contacts: suppressed until reviewed', source: (v.sources && v.sources[0] && v.sources[0].name) || v.source || 'Historical import', date: today, reviewer: '', history: [], match: 'source' };
+  if (!ix || !ix.email) return null;                                   // no index given: only the 'imported source' rule applies
+  var ms = matchAll_(v, ix); if (!ms.length) return null;
+  var top = ms[0];
+  var companyHit = ms.filter(function (x) { return x.scope === 'company' && x.level !== 'uncertain'; })[0];
+  return { suppressed: true, scope: companyHit ? 'company' : top.scope, level: top.level, confidence: top.confidence, status: top.level === 'uncertain' ? 'STATUS UNKNOWN' : top.ref.status,
+    review: top.level !== 'exact', reason: (top.level === 'uncertain' ? 'Possible match, needs manual review: ' : top.level === 'probable' ? 'Probable match, please confirm: ' : 'Matches a historical contact: ') + top.reason,
+    reasons: ms.slice(0, 5).map(function (x) { return x.level + ' ' + x.confidence + '%: ' + x.reason; }), matchedTo: top.ref.id, matchedKey: top.ref.key,
+    match: top.level === 'exact' ? 'exact' : top.level, source: 'Historical contact screening', date: today, reviewer: '', history: [] };
+}
+
+/* ---- Server-side import (staged → validated → committed → screened). Resumable and idempotent. ---- */
+var IMPROWS = ['batch', 'row', 'row_hash', 'status', 'mapped_json', 'raw_json', 'result', 'company_key', 'contact_key', 'error', 'updated'];
+function canImport_(who) { return who.role === 'admin' || who.role === 'max'; }
+function noImport_() { return { ok: false, error: 'Only Max or an administrator can import historical contacts.' }; }
+function hex_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function detId_(t) { return parseInt(hex_(t).slice(0, 12), 16) % 9000000000000 + 1000000000000; }
+function storeGet_(k) { var rows = sheet_('Store', STORE).getDataRange().getValues(); for (var i = 1; i < rows.length; i++) if (rows[i][0] === k) return safeParse_(rows[i][1]); return null; }
+function storeSet_(k, v, who) { setStore_(k, v, who); }
+function rowHash_(m) { var k = ['company_name', 'website', 'email', 'phone', 'contact_name', 'country'].map(function (f) { var x = String(m[f] || '').toLowerCase().trim(); if (f === 'website') x = normDomain_(x).d; if (f === 'phone') x = normPhone_(x); if (f === 'company_name') x = supNorm_(x); if (f === 'contact_name') x = normPerson_(x); return x; }).join('|'); return hex_(k).slice(0, 24); }
+function validateRow_(m) {
+  var errs = [], warns = [];
+  if (!String(m.company_name || '').trim() && !String(m.website || '').trim() && !normEmail_(m.email)) errs.push('Needs a company name, website or email');
+  if (m.email && !normEmail_(m.email)) warns.push('Email "' + String(m.email).slice(0, 60) + '" is not a valid address');
+  if (m.website && !normDomain_(m.website).d) warns.push('Website "' + String(m.website).slice(0, 60) + '" is not a domain');
+  if (m.phone && !normPhone_(m.phone)) warns.push('Phone "' + String(m.phone).slice(0, 30) + '" has too few digits');
+  return { errors: errs, warnings: warns };
+}
+function importStage_(body, uname) {
+  var bid = String(body.bid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); if (!bid) return { ok: false, error: 'bid required' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var meta = storeGet_('imp:' + bid);
+    if (!meta) {
+      if (body.fileHash && !body.allowRepeat) {
+        var rows0 = sheet_('Store', STORE).getDataRange().getValues();
+        for (var i = 1; i < rows0.length; i++) if (/^imp:/.test(rows0[i][0])) { var o = safeParse_(rows0[i][1]); if (o && o.fileHash === body.fileHash && o.status !== 'cancelled') return { ok: false, duplicateFile: true, error: 'This exact file was already imported as batch ' + o.id + ' on ' + String(o.at).slice(0, 10) + '. Tick "import again" to re-check its rows; rows already imported are skipped.' }; }
+      }
+      meta = { id: bid, file: String(body.file || '').slice(0, 200), fileHash: body.fileHash || '', type: body.type || 'historical', source: String(body.source || '').slice(0, 120), synthetic: !!body.synthetic, by: uname, at: new Date().toISOString(), status: 'staging', staged: 0, invalid: 0 };
+    }
+    if (meta.status !== 'staging') return { ok: false, error: 'Batch ' + bid + ' is already ' + meta.status + '; start a new batch.' };
+    var sh = sheet_('Import rows', IMPROWS), have = {}, data = sh.getDataRange().getValues();
+    for (var j = 1; j < data.length; j++) if (data[j][0] === bid) have[data[j][1]] = 1;
+    var add = [], now = new Date().toISOString();
+    (body.rows || []).slice(0, 500).forEach(function (r) {
+      var n = Number(r.n); if (!n || have[n]) return;                        // retry-safe: the same row number is never staged twice
+      var m = r.mapped || {}, val = validateRow_(m);
+      add.push([bid, n, rowHash_(m), val.errors.length ? 'invalid' : 'staged', JSON.stringify(m).slice(0, 45000), JSON.stringify(r.raw || {}).slice(0, 45000), val.warnings.join('; '), '', '', val.errors.join('; '), now]);
+      have[n] = 1; meta.staged++; if (val.errors.length) meta.invalid++;
+    });
+    if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, IMPROWS.length).setValues(add);
+    storeSet_('imp:' + bid, meta, uname);
+    return { ok: true, staged: meta.staged, invalid: meta.invalid, added: add.length, meta: meta };
+  } finally { lock.releaseLock(); }
+}
+function importRows_(bid) { var sh = sheet_('Import rows', IMPROWS), d = sh.getDataRange().getValues(), out = []; for (var i = 1; i < d.length; i++) if (d[i][0] === bid) out.push({ sheetRow: i + 1, n: d[i][1], hash: d[i][2], status: d[i][3], mapped: safeParse_(d[i][4]) || {}, warn: d[i][6], company: d[i][7], contact: d[i][8], error: d[i][9], result: d[i][6] }); return out; }
+function committedHashes_(exceptBid) { var sh = sheet_('Import rows', IMPROWS), d = sh.getDataRange().getValues(), h = {}; for (var i = 1; i < d.length; i++) if (d[i][0] !== exceptBid && /^(created|linked|review)/.test(d[i][3])) h[d[i][2]] = d[i][0]; return h; }
+function rowRecord_(m, meta, bid, n) {
+  var nm = String(m.company_name || '').trim() || normDomain_(m.website).d || (normEmail_(m.email) ? emailDomain_(normEmail_(m.email)).d : '');
+  return { name: nm, domain: normDomain_(m.website).d, country: String(m.country || '').trim(), industry: String(m.industry || '').trim(), contact: String(m.contact_name || '').trim(), role: String(m.contact_role || '').trim(), email: normEmail_(m.email), phone: String(m.phone || '').trim(), notes: String(m.notes || '').trim(), importStatus: String(m.status || '').trim(), listType: meta.type, historical: meta.type === 'historical', batch: bid, row: n };
+}
+/** Company decision for one row: exact company match → link; probable/uncertain → keep separate + review; none → new. */
+function companyDecision_(rec, cix) {
+  var nd = normDomain_(rec.domain), nn = supNorm_(rec.name), ems = rec.email ? [rec.email] : [];
+  if (nd.d && !nd.shared && cix.domain[nd.d]) return { action: 'link', level: 'exact', confidence: 95, reason: 'Same website domain ' + nd.d, key: cix.domain[nd.d].key, name: cix.domain[nd.d].name };
+  for (var i = 0; i < ems.length; i++) { var ed = emailDomain_(ems[i]); if (!ed.free && !ed.shared && cix.domain[ed.d]) return { action: 'review', level: 'probable', confidence: 85, reason: 'Email domain ' + ed.d + ' is the website of ' + cix.domain[ed.d].name, key: cix.domain[ed.d].key, name: cix.domain[ed.d].name }; }
+  if (nn && cix.name[nn]) { var c = cix.name[nn]; if (rec.country && c.country && cn_(rec.country) !== cn_(c.country)) return { action: 'review', level: 'uncertain', confidence: 60, reason: 'Same name as ' + c.name + ' but a different country', key: c.key, name: c.name };
+    return { action: 'review', level: 'probable', confidence: 80, reason: 'Identical company name ' + c.name, key: c.key, name: c.name }; }
+  if (!cix.freq) cix.freq = freqWords_(cix.list);
+  var best = null, c1 = coreName_(nn, cix.freq); if (nn && c1.length >= 4) cix.list.forEach(function (x) { var c2 = coreName_(x.n, cix.freq); if (c2.length < 4) return; var a = ' ' + c1 + ' ', b = ' ' + c2 + ' '; var sc = (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) ? 0.79 : dice_(c1, c2); if (sc >= 0.7 && (!best || sc > best.sc)) best = { sc: sc, x: x }; });
+  if (best) return { action: 'review', level: 'uncertain', confidence: Math.round(best.sc * 70), reason: Math.round(best.sc * 100) + '% similar to ' + best.x.name, key: best.x.key, name: best.x.name };
+  return { action: 'new', level: '', confidence: 0, reason: 'No existing company matches', key: '' };
+}
+function companyIndex_(rows) { var ix = { domain: {}, name: {}, list: [] }; for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v) continue; var ref = { key: rows[i][0], name: v.name, country: v.country || '' }; var nd = normDomain_(v.domain); if (nd.d && !nd.shared && !ix.domain[nd.d]) ix.domain[nd.d] = ref; var nn = supNorm_(v.name); if (nn) { if (!ix.name[nn]) ix.name[nn] = ref; ix.list.push({ n: nn, key: ref.key, name: v.name }); } } return ix; }
+function importPreview_(bid) {
+  var meta = storeGet_('imp:' + bid); if (!meta) return { ok: false, error: 'Unknown batch' };
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), cix = companyIndex_(rows), done = committedHashes_(bid), seen = {}, sum = { rows: 0, invalid: 0, repeat: 0, link: 0, review: 0, 'new': 0, warnings: 0 }, list = [];
+  importRows_(bid).forEach(function (r) {
+    sum.rows++; var line = { n: r.n, company: r.mapped.company_name || r.mapped.website || r.mapped.email || '', warn: r.warn };
+    if (r.warn) sum.warnings++;
+    if (r.status === 'invalid') { sum.invalid++; line.action = 'invalid'; line.reason = r.error; }
+    else if (done[r.hash] || seen[r.hash]) { sum.repeat++; line.action = 'skip-repeat'; line.reason = 'Same row already imported' + (done[r.hash] ? ' in batch ' + done[r.hash] : ' earlier in this file'); }
+    else { var d = companyDecision_(rowRecord_(r.mapped, meta, bid, r.n), cix); sum[d.action]++; line.action = d.action; line.level = d.level; line.confidence = d.confidence; line.reason = d.reason; line.match = d.name || ''; }
+    seen[r.hash] = 1; list.push(line);
+  });
+  meta.preview = sum; meta.previewAt = new Date().toISOString(); if (meta.status === 'staging') meta.status = 'validated';
+  storeSet_('imp:' + bid, meta, meta.by);
+  return { ok: true, summary: sum, rows: list.slice(0, 3000), meta: meta };
+}
+function importCommit_(bid, uname) {
+  var meta = storeGet_('imp:' + bid); if (!meta) return { ok: false, error: 'Unknown batch' };
+  if (meta.status === 'staging') return { ok: false, error: 'Preview the batch before committing.' };
+  if (meta.status === 'validated') { meta.status = 'committing'; meta.committedBy = uname; meta.commitAt = new Date().toISOString(); storeSet_('imp:' + bid, meta, uname); sheet_('Activity', ACTIVITY).appendRow([new Date(), uname, 'import commit', 'batch ' + bid + ' · ' + meta.file + ' · ' + meta.staged + ' rows' + (meta.synthetic ? ' · SYNTHETIC TEST DATA' : '')]); }
+  ensureWorker_();                                                            // continues on the server even if the browser closes
+  var res = importWork_(bid, 150);
+  return { ok: true, status: res.status, progress: res, meta: storeGet_('imp:' + bid) };
+}
+function ensureWorker_() { var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'importWorker'; }); if (!has) ScriptApp.newTrigger('importWorker').timeBased().everyMinutes(5).create(); }
+/** Time-driven: finishes every committing batch, then screens it. Removes itself when nothing is left. */
+function importWorker() {
+  var t0 = Date.now(), rows = sheet_('Store', STORE).getDataRange().getValues(), open = [];
+  for (var i = 1; i < rows.length; i++) if (/^imp:/.test(rows[i][0])) { var o = safeParse_(rows[i][1]); if (o && (o.status === 'committing' || o.status === 'committed')) open.push(o.id); }
+  open.forEach(function (bid) { if (Date.now() - t0 < 240000) importWork_(bid, 240 - Math.round((Date.now() - t0) / 1000)); });
+  if (!open.length || open.every(function (b) { var m = storeGet_('imp:' + b); return m && m.status === 'screened'; }))
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'importWorker') ScriptApp.deleteTrigger(t); });
+}
+function importWork_(bid, budgetS) {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return { status: 'busy' };
+  try {
+    var t0 = Date.now(), meta = storeGet_('imp:' + bid); if (!meta) return { status: 'unknown' };
+    if (meta.status === 'committing') {
+      var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), cix = companyIndex_(rows), done = committedHashes_(bid), ir = sheet_('Import rows', IMPROWS), seen = {}, now = function () { return new Date().toISOString(); };
+      var list = importRows_(bid), left = 0, kix = {}, pend = [];
+      for (var q = 1; q < rows.length; q++) kix[rows[q][0]] = q;              // one read of the Store per run, not one per row
+      var has = function (key) { return kix[key] !== undefined; }, getK = function (key) { return kix[key] !== undefined && kix[key] >= 0 ? safeParse_(rows[kix[key]][1]) : null; };
+      var flush = function () { if (pend.length) { st.getRange(st.getLastRow() + 1, 1, pend.length, 4).setValues(pend); pend = []; } };
+      importRows_(bid).forEach(function (r) { if (/^(created|linked|review|skipped)/.test(r.status)) seen[r.hash] = 1; });
+      for (var k = 0; k < list.length; k++) {
+        var r = list[k]; if (r.status !== 'staged') continue;
+        if (Date.now() - t0 > budgetS * 1000) { left++; continue; }
+        if (done[r.hash] || seen[r.hash]) { ir.getRange(r.sheetRow, 4).setValue('skipped-repeat'); ir.getRange(r.sheetRow, 7).setValue('Same row already imported' + (done[r.hash] ? ' in batch ' + done[r.hash] : ' earlier in this file')); ir.getRange(r.sheetRow, 11).setValue(now()); continue; }
+        var rec = rowRecord_(r.mapped, meta, bid, r.n), d = companyDecision_(rec, cix);
+        var srcE = { name: (meta.source || 'Historical import') + ' (' + meta.type + ')', date: now().slice(0, 10), batch: bid, row: r.n, synthetic: !!meta.synthetic };
+        var orig = { file: meta.file, row: r.n, values: r.mapped };
+        var compKey;
+        if (d.action === 'link') {
+          compKey = d.key; flush(); var c = getK(compKey) || storeGet_(compKey);
+          c.sources = (c.sources || [{ name: c.source, url: c.sourceUrl, date: c.added }]).concat([srcE]);
+          if (meta.type === 'historical') c.historical = true; else if (!c.listType) c.listType = meta.type;
+          c.importRows = (c.importRows || []).concat([{ batch: bid, row: r.n, values: r.mapped }]);
+          if (!c.importStatus && rec.importStatus) c.importStatus = rec.importStatus;
+          if (c.suppression && c.suppression.suppressed === false) { /* a human released it earlier: keep that decision, add a note */ c.suppression.history = (c.suppression.history || []).concat([{ action: 'new historical source', at: now(), by: 'Import ' + bid, reason: 'Appears again in ' + meta.file + ' row ' + r.n + '. Release kept; please re-check.' }]); c.suppression.recheck = true; }
+          else if (!c.suppression) c.suppression = suppressionFor_(c, {});
+          storeSet_(compKey, c, 'Import ' + bid); if (kix[compKey] >= 0) rows[kix[compKey]][1] = JSON.stringify(c);
+        } else {
+          var cid = detId_(bid + ':' + r.n); compKey = 'lead:' + cid;         // deterministic id: a retried row can never create a second company
+          if (!has(compKey)) {
+            var nrec = { id: cid, name: rec.name, domain: rec.domain, country: rec.country, countrySource: 'import', industry: rec.industry, contact: rec.contact, role: rec.role, email: rec.email, phone: rec.phone, notes: rec.notes, importStatus: rec.importStatus, source: srcE.name, sources: [srcE], file: 'Import', batch: bid, listType: meta.type, historical: meta.type === 'historical', synthetic: !!meta.synthetic,
+              added: now().slice(0, 10), original: orig, stage: meta.type === 'lost' ? 'Nurture' : 'Discovered', stages: [{ stage: meta.type === 'lost' ? 'Nurture' : 'Discovered', at: now(), by: 'Import ' + bid, role: 'system' }], evidence: [] };
+            if (d.action === 'review') nrec.dupCandidate = { key: d.key, name: d.name, level: d.level, confidence: d.confidence, reason: d.reason, status: 'open' };
+            nrec.suppression = suppressionFor_(nrec, {});
+            pend.push([compKey, JSON.stringify(nrec), 'Import ' + bid, Date.now()]); kix[compKey] = -1;
+            var nn = supNorm_(nrec.name); if (nn && !cix.name[nn]) { cix.name[nn] = { key: compKey, name: nrec.name, country: nrec.country }; cix.list.push({ n: nn, key: compKey, name: nrec.name }); cix.freq = null; }
+            if (nrec.domain && !cix.domain[nrec.domain]) cix.domain[nrec.domain] = { key: compKey, name: nrec.name };
+          }
+        }
+        var conKey = '';
+        if (rec.contact || rec.email || rec.phone) {
+          var pid = detId_('c:' + bid + ':' + r.n); conKey = 'contact:' + pid;
+          if (!has(conKey)) { var con = { id: pid, companyKey: compKey, companyName: rec.name, name: rec.contact, role: rec.role, email: rec.email, phone: rec.phone, listType: meta.type, historical: meta.type === 'historical', batch: bid, row: r.n, source: srcE.name, synthetic: !!meta.synthetic, original: orig, at: now() };
+            con.suppression = suppressionFor_(con, {}); pend.push([conKey, JSON.stringify(con), 'Import ' + bid, Date.now()]); kix[conKey] = -1; }
+        }
+        flush();                                                              // record written before its row is marked done (crash-safe)
+        var status = d.action === 'link' ? 'linked' : d.action === 'review' ? 'review-' + d.level : 'created';
+        ir.getRange(r.sheetRow, 4).setValue(status); ir.getRange(r.sheetRow, 7, 1, 5).setValues([[(r.warn ? r.warn + ' · ' : '') + d.reason + (d.confidence ? ' (' + d.confidence + '%)' : ''), compKey, conKey, '', now()]]);
+        seen[r.hash] = 1;
+      }
+      flush(); meta = storeGet_('imp:' + bid);
+      if (!left) { delete meta.remaining; meta.status = 'committed'; meta.committedAt = now(); var c2 = { created: 0, linked: 0, review: 0, skipped: 0, invalid: 0 }; importRows_(bid).forEach(function (x) { var s0 = x.status.split('-')[0]; if (c2[s0] !== undefined) c2[s0]++; else if (s0 === 'skipped') c2.skipped++; }); meta.result = c2; }
+      else meta.remaining = left;
+      storeSet_('imp:' + bid, meta, 'Import worker');
+      if (left) return { status: 'committing', remaining: left };
+    }
+    if (meta.status === 'committed' && Date.now() - t0 < budgetS * 1000) {
+      var sc = screenAll_('Import worker · ' + bid);
+      meta = storeGet_('imp:' + bid); meta.status = 'screened'; meta.screenedAt = new Date().toISOString(); meta.screen = { historical: sc.historical, newlySuppressed: sc.newlySuppressed };
+      storeSet_('imp:' + bid, meta, 'Import worker');
+      sheet_('Activity', ACTIVITY).appendRow([new Date(), 'SYSTEM (import worker)', 'screen', 'batch ' + bid + ' screened · newly suppressed ' + sc.newlySuppressed]);
+    }
+    return { status: meta.status, result: meta.result, screen: meta.screen };
+  } finally { lock.releaseLock(); }
+}
+function importStatus_(bid) { var m = storeGet_('imp:' + bid); return m ? { ok: true, meta: m } : { ok: false, error: 'Unknown batch' }; }
+function importRowsReport_(bid) { return { ok: true, rows: importRows_(bid).map(function (r) { return { row: r.n, status: r.status, company: r.mapped.company_name || r.mapped.website || '', result: r.result, error: r.error, companyKey: r.company, contactKey: r.contact }; }) }; }
+/** Screening is complete only after a REAL (non-synthetic) historical batch has been screened and Max or admin signs it off. */
+function screeningSignoff_(body, uname) {
+  var reason = String(body.reason || '').trim(); if (reason.length < 5) return { ok: false, error: 'A reason is required.' };
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), real = [];
+  for (var i = 1; i < rows.length; i++) if (/^imp:/.test(rows[i][0])) { var o = safeParse_(rows[i][1]); if (o && o.type === 'historical' && !o.synthetic && o.status === 'screened') real.push(o.id); }
+  if (!real.length) return { ok: false, error: 'No real historical file has been imported and screened yet. Screening cannot be signed off.' };
+  var cfg = storeGet_('cfg:screening') || {}; cfg.complete = true; cfg.signedOffBy = uname; cfg.signedOffAt = new Date().toISOString(); cfg.batches = real; cfg.reason = reason;
+  setStore_('cfg:screening', cfg, uname); sheet_('Activity', ACTIVITY).appendRow([new Date(), uname, 'screening signoff', real.join(', ') + ' · ' + reason]);
+  return { ok: true, cfg: cfg };
+}
+/** Records an outreach action done by a person (nothing is sent). Re-checks suppression of the company and contact first. */
+function outreachLog_(body, who, uname) {
+  var k = 'lead:' + body.id, r = storeGet_(k); if (!r) return { ok: false, error: 'Lead not found' };
+  if (['Outreach Approved', 'Contacted', 'Interested', 'Sales Qualified', 'Activated'].indexOf(r.stage) < 0) return { ok: false, error: 'Outreach can only be recorded after Max approves outreach.' };
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), fresh = r.suppression && r.suppression.suppressed ? r.suppression : recheck_(k, r, r, rows);
+  if (fresh && fresh.suppressed) { if (!r.suppression || !r.suppression.suppressed) { r.suppression = fresh; storeSet_(k, r, 'Suppression re-check'); } sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', 'outreach blocked', k + ' · ' + fresh.reason]); return { ok: false, suppressed: true, error: 'Blocked: ' + fresh.reason }; }
+  if (body.contactKey) { var c = storeGet_(body.contactKey); if (c && c.suppression && c.suppression.suppressed) return { ok: false, suppressed: true, error: 'Blocked: this contact is suppressed (' + c.suppression.status + ').' }; }
+  var entry = { at: new Date().toISOString(), by: uname, role: who.role, channel: String(body.channel || '').slice(0, 40), summary: String(body.summary || '').slice(0, 500), contactKey: body.contactKey || '' };
+  r.outreach = (r.outreach || []).concat([entry]); storeSet_(k, r, uname);
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), uname + ' (' + who.role + ')', 'outreach recorded', k + ' · ' + entry.channel + ' · ' + entry.summary.slice(0, 120)]);
+  return { ok: true, lead: r };
+}
+/** Builds contact:<id> records from the existing single-contact fields. The company's own fields are left untouched. */
+function contactMigration_(apply, uname) {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), have = {}, plan = [];
+  for (var i = 1; i < rows.length; i++) if (/^contact:/.test(rows[i][0])) { var c = safeParse_(rows[i][1]); if (c && c.migratedFrom) have[c.migratedFrom] = 1; }
+  for (var j = 1; j < rows.length; j++) {
+    if (!/^lead:/.test(rows[j][0])) continue; var v = safeParse_(rows[j][1]); if (!v || have[rows[j][0]]) continue;
+    if (!(v.contact || v.email || v.phone)) continue;
+    plan.push({ from: rows[j][0], company: v.name, name: v.contact || '', role: v.role || '', email: normEmail_(v.email), phone: v.phone || '' });
+  }
+  if (!apply) return { ok: true, count: plan.length, plan: plan.slice(0, 1000) };
+  var add = plan.map(function (p) { var id = detId_('m:' + p.from); return ['contact:' + id, JSON.stringify({ id: id, companyKey: p.from, companyName: p.company, name: p.name, role: p.role, email: p.email, phone: p.phone, migratedFrom: p.from, at: new Date().toISOString() }), 'Contact migration', Date.now()]; });
+  if (add.length) st.getRange(st.getLastRow() + 1, 1, add.length, 4).setValues(add);
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), uname, 'contact migration', add.length + ' contact records created; company fields unchanged']);
+  return { ok: true, created: add.length };
+}
+
+/** True when every historical source of the record came from a synthetic test batch. */
+function isSynthOnly_(v) { if (v.synthetic) return true; var hs = (v.sources || []).filter(function (s) { return s && s.batch; }); return hs.length > 0 && hs.every(function (s) { return s.synthetic; }) && !v.listTypeReal; }
+
+/** Fresh suppression check for an outreach step. A human release is respected: only NEW matches (other records, not the one released against) re-suppress. */
+function recheck_(k, v, prev, rows) {
+  var cur = (prev && prev.suppression) || v.suppression;
+  if (cur && cur.suppressed) return null;                                         // already suppressed: stageCheck blocks
+  if (!cur) { var f = suppressionFor_(v, supIndex_(rows)); return f && f.suppressed ? f : null; }
+  var ix = supIndex_(rows.filter(function (r, i) { return i === 0 || r[0] !== k; }));   // released: ignore the record's own historical source
+  var ms = matchAll_(v, ix).filter(function (m) { return m.ref.key !== cur.matchedKey && m.ref.key !== k && m.level !== 'uncertain'; });
+  if (!ms.length) return null;
+  var h = (cur.history || []).concat([{ action: 're-suppressed', at: new Date().toISOString(), by: 'Outreach re-check', reason: 'New match after release: ' + ms[0].reason }]);
+  return { suppressed: true, scope: ms[0].scope, level: ms[0].level, confidence: ms[0].confidence, status: ms[0].ref.status, review: true, reason: 'New match found at outreach approval (after an earlier release): ' + ms[0].reason, reasons: ms.slice(0, 5).map(function (x) { return x.level + ' ' + x.confidence + '%: ' + x.reason; }), matchedTo: ms[0].ref.id, matchedKey: ms[0].ref.key, match: ms[0].level, source: 'Outreach re-check', date: new Date().toISOString().slice(0, 10), reviewer: '', history: h };
+}
+
+/* ===================== Source Validation queue (temporary, per discovery batch) =====================
+ * Holds a batch out of Gloria's queue until each record is checked: current Companies House status, official website
+ * (assigned only on a registry-number match), business type, direct-merchant vs platform, payment-use-case evidence.
+ * Unknowns stay UNKNOWN. Volume is never inferred. Uncertain records are flagged for manual review.
+ */
+var HOLD_OK_ = { 'Discovered': 1, 'Potential Fit': 1, 'Insufficient Information': 1, 'Rejected': 0 };
+var VTYPES_ = [
+  ['Gambling operator', /\b(online casino|sportsbook|sports betting|place (a |your )?bets?|bingo site|poker room|lottery operator|licensed by the (uk )?gambling commission|gambling commission licen[cs]e|remote operating licen[cs]e)\b/i],
+  ['Affiliate / review site', /\b(best (online )?casinos|casino reviews?|bonus codes?|free spins? (offers|bonuses)|affiliate (programme|program|marketing)|we (review|compare) (casinos|bookmakers))\b/i],
+  ['Platform provider (B2B)', /\b(white[- ]label|turnkey|b2b|for (operators|studios|developers|publishers)|platform (for|that powers)|our (api|sdk) (lets|allows|enables)|integrat(e|ion) with (your|our) (platform|games))\b/i],
+  ['Software supplier / dev services', /\b(game development services|outsourc(e|ing)|co-development|work[- ]for[- ]hire|porting services|art services|we build games for|our clients|for clients)\b/i],
+  ['Consultancy / agency', /\b(consultancy|consulting|marketing agency|creative agency|pr agency|advisory)\b/i],
+  ['Game developer / publisher', /\b(our games?|indie (game )?studio|game studio|games studio|wishlist (now )?on steam|available on (steam|the app store|google play|nintendo switch|playstation|xbox)|play (it )?now|upcoming game)\b/i]
+];
+var PAYUSE_ = [
+  ['in-game purchases / top-ups', /\b(in-game purchases?|in-app purchases?|top[- ]?up|virtual currency|gems|coins pack|battle pass|season pass|microtransactions?)\b/i],
+  ['direct web store', /\b(web ?shop|webstore|online store|buy (now|direct)|checkout|merch store)\b/i],
+  ['creator / player payouts', /\b(payouts?|withdraw(al)?s?|cash ?out|creator (fund|earnings)|revenue share|rewards? paid)\b/i],
+  ['crypto / web3', /\b(crypto|bitcoin|usdt|stablecoin|web3|nft|blockchain|token)\b/i],
+  ['subscriptions', /\b(subscription|subscribe|membership|patreon)\b/i],
+  ['international audience', /\b(worldwide|global (audience|players)|available in \d+ (languages|countries)|localized)\b/i]
+];
+function holdBatch_(batch, ids, reason, who) {
+  var st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), want = {}, n = 0;
+  ids.forEach(function (i) { want['lead:' + i] = 1; });
+  for (var i = 1; i < rows.length; i++) {
+    if (!want[rows[i][0]]) continue; var v = safeParse_(rows[i][1]); if (!v || v.hold) continue;
+    v.hold = { queue: 'Source Validation', batch: batch, reason: reason, at: new Date().toISOString(), by: who };
+    st.getRange(i + 1, 2, 1, 3).setValues([[JSON.stringify(v), 'Source validation', Date.now()]]); n++;
+  }
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), who, 'source validation hold', batch + ' · ' + n + ' records held out of Gloria\'s queue']);
+  return n;
+}
+/** One Companies House profile, refreshed now. */
+function chProfile_(num) {
+  var key = PropertiesService.getScriptProperties().getProperty('CH_KEY'); if (!key || !num) return null;
+  var r = UrlFetchApp.fetch('https://api.company-information.service.gov.uk/company/' + num, { headers: { 'Authorization': 'Basic ' + Utilities.base64Encode(key + ':') }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { error: 'HTTP ' + r.getResponseCode() };
+  var j = JSON.parse(r.getContentText()), a = j.registered_office_address || {}, acc = j.accounts || {};
+  return { status: j.company_status || '', type: j.type || '', created: j.date_of_creation || '', sic: j.sic_codes || [], insolvency: !!j.has_insolvency_history, liquidated: !!j.has_been_liquidated,
+    accountsType: (acc.last_accounts || {}).type || '', accountsOverdue: !!acc.overdue, lastAccounts: (acc.last_accounts || {}).made_up_to || '', address: [a.address_line_1, a.locality, a.postal_code].filter(String).join(', '),
+    url: 'https://find-and-update.company-information.service.gov.uk/company/' + num };
+}
+function chNum_(r) { var m = (r.sourceUrl || '').match(/company\/(\w+)/) || ((r.evidence || []).map(function (e) { return e.claim; }).join(' ').match(/UK company (\w+)/)); return m ? m[1] : ''; }
+/** Reviews the held records of a batch in chunks. Safe to re-run: records already reviewed are skipped. */
+function sourceValidationRun_(batch, budgetS, who) {
+  var t0 = Date.now(), today = new Date().toISOString().slice(0, 10), st = sheet_('Store', STORE), rows = st.getDataRange().getValues(), todo = [];
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (v && v.hold && v.hold.batch === batch && !(v.validation && v.validation.done)) todo.push(i); }
+  var done = 0;
+  for (var k = 0; k < todo.length && Date.now() - t0 < budgetS * 1000; k++) {
+    var row = todo[k], r = safeParse_(rows[row][1]), num = chNum_(r), ev = [], add = function (field, claim, label, url) { ev.push({ field: field, claim: claim, label: label, url: url || '', date: today, source: 'source validation' }); };
+    var V = { done: true, at: new Date().toISOString(), by: who, batch: batch, checks: {} };
+    // 1. registration
+    var ch = num ? chProfile_(num) : null;
+    if (ch && !ch.error) {
+      V.checks.registration = ch; add('registration', 'Companies House status today: ' + ch.status + ' · ' + ch.type + ' · incorporated ' + ch.created + ' · SIC ' + ch.sic.join(', ') + (ch.lastAccounts ? ' · last accounts ' + ch.lastAccounts + ' (' + ch.accountsType + ')' : ' · no accounts filed yet') + (ch.accountsOverdue ? ' · ACCOUNTS OVERDUE' : '') + (ch.insolvency ? ' · INSOLVENCY HISTORY' : ''), 'VERIFIED FACT', ch.url);
+    } else { V.checks.registration = { error: ch ? ch.error : (num ? 'Companies House key not set' : 'No company number') }; add('registration', 'Current registration status: UNKNOWN (' + V.checks.registration.error + ')', 'UNKNOWN'); }
+    // 2. official website (registry-number match only)
+    if (!r.domain && !(r.recovery && r.recovery.at)) { try { recoverWebsites_('Source validation', 1, r.id); } catch (e) {} r = safeParse_(st.getRange(row + 1, 2, 1, 1).getValues()[0][0]) || r; }
+    var site = null;
+    if (r.domain) {
+      try { var resp = UrlFetchApp.fetch('https://' + r.domain + '/', { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': UA } });
+        if (resp.getResponseCode() < 400) { var html = resp.getContentText().slice(0, 600000); site = { text: html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200000), title: ((html.match(/<title[^>]*>([^<]{0,140})/i) || [])[1] || '').trim(), desc: ((html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{0,300})/i) || [])[1] || '').trim() }; }
+        else V.checks.website = { error: 'HTTP ' + resp.getResponseCode() }; } catch (e) { V.checks.website = { error: String(e.message || e).slice(0, 80) }; }
+    }
+    if (site) { V.checks.website = { domain: r.domain, title: site.title, description: site.desc, source: (r.domainSource || {}).method || 'existing' }; add('website', 'Official website ' + r.domain + ': "' + (site.desc || site.title).slice(0, 160) + '"', (r.domainSource && r.domainSource.confidence) === 'High' || /confirm/.test((r.domainSource || {}).method || '') ? 'VERIFIED FACT' : 'CREDIBLE INDICATION', 'https://' + r.domain + '/'); }
+    else if (!r.domain) { V.checks.website = { status: (r.recovery && r.recovery.status) || 'none', candidates: (r.websiteCandidates || []).length }; add('website', 'Official website: UNKNOWN' + ((r.websiteCandidates || []).length ? ' (' + r.websiteCandidates.length + ' possible site(s) waiting in Website review)' : ' (none found that shows the company number)'), 'UNKNOWN'); }
+    // 3. business type
+    var types = [], blob = site ? (site.title + ' ' + site.desc + ' ' + site.text) : '';
+    if (site) VTYPES_.forEach(function (t) { var m = blob.match(t[1]); if (m) types.push({ t: t[0], hit: m[0] }); });
+    var sicType = (ch && ch.sic || []).indexOf('92000') >= 0 ? 'Gambling operator' : (ch && ch.sic || []).indexOf('58210') >= 0 ? 'Game developer / publisher' : '';
+    var type = 'UNKNOWN', conf = 'Low', why = [];
+    if (types.length) { type = types[0].t; conf = types.length === 1 || types[0].t === sicType ? 'High' : 'Medium'; why.push('website says "' + types[0].hit + '"'); if (types.length > 1) why.push('also mentions: ' + types.slice(1).map(function (x) { return x.t + ' ("' + x.hit + '")'; }).join('; ')); }
+    else if (sicType) { type = sicType + ' (registry code only)'; conf = 'Low'; why.push('Companies House SIC code only; the code is self-declared and not verified'); }
+    V.type = type; V.typeConfidence = conf; V.typeBasis = why.join('; ');
+    add('business_type', 'Business type: ' + type + ' (' + conf + ' confidence; ' + (why.join('; ') || 'no evidence') + ')', conf === 'High' ? 'CREDIBLE INDICATION' : 'INFERENCE');
+    // 4. merchant vs platform
+    V.kind = /Platform provider/.test(type) ? 'Platform-partner candidate' : /Software supplier|Consultancy/.test(type) ? 'Supplier (not a direct merchant)' : /Affiliate/.test(type) ? 'Affiliate (not a direct merchant)' : /operator|developer/i.test(type) && site ? 'Direct merchant prospect' : 'UNKNOWN';
+    // 5. payment use case
+    var pu = []; if (site) PAYUSE_.forEach(function (p) { var m = site.text.match(p[1]); if (m) pu.push({ use: p[0], hit: m[0] }); });
+    V.paymentUse = pu; add('payment_use_case', pu.length ? 'Payment-use-case signals on website: ' + pu.map(function (x) { return x.use + ' ("' + x.hit + '")'; }).join('; ') : 'Payment use case: UNKNOWN' + (site ? ' (website names none)' : ' (no website)'), pu.length ? 'CREDIBLE INDICATION' : 'UNKNOWN');
+    add('volume', 'Monthly processing volume: UNKNOWN (not inferred)', 'UNKNOWN');
+    // 6. outcome
+    var active = ch && ch.status === 'active', red = ch && (ch.insolvency || ch.liquidated || ch.accountsOverdue), dormant = ch && /dormant/i.test(ch.accountsType);
+    var out, reason, next;
+    if (ch && ch.status && !active) { out = 'Unsuitable'; reason = 'Company is ' + ch.status + ' at Companies House'; next = 'None'; }
+    else if (dormant) { out = 'Unsuitable'; reason = 'Last accounts filed as dormant: no trading'; next = 'Re-check in 6 months'; }
+    else if (/Affiliate|Consultancy/.test(type) && conf !== 'Low') { out = 'Unsuitable'; reason = type + ': does not take payments from players/customers itself'; next = 'None'; }
+    else if (active && site && conf !== 'Low' && /operator|Platform provider|developer/i.test(type) && (pu.length || /Platform provider|operator/.test(type)) && !red) {
+      out = 'Suitable'; reason = type + ' with ' + (pu.length ? 'payment-use-case signals (' + pu.map(function (x) { return x.use; }).join(', ') + ')' : 'a business model that collects payments');
+      next = /Platform/.test(type) ? 'Gloria: confirm the platform serves third-party merchants, then route to the partner path' : 'Gloria: confirm how they take payments today, payment pain points and monthly volume (currently UNKNOWN)'; }
+    else { out = 'Uncertain'; reason = !active ? 'Current Companies House status could not be confirmed' : !site ? 'No verified official website, so business model and payments cannot be checked' : red ? 'Registry red flags (' + [ch.insolvency ? 'insolvency history' : '', ch.liquidated ? 'liquidated' : '', ch.accountsOverdue ? 'accounts overdue' : ''].filter(String).join(', ') + ')' : conf === 'Low' ? 'Website does not make the business type clear' : 'Business type found but no payment-use-case evidence';
+      next = !site ? 'Manual review: find and confirm the official website (Website review tab)' : 'Manual review of the website'; }
+    V.outcome = out; V.reason = reason; V.nextAction = next; V.review = out === 'Uncertain';
+    r.validation = V;
+    r.evidence = (r.evidence || []).filter(function (e) { return e.source !== 'source validation'; }).concat(ev);
+    if (out === 'Suitable') {
+      r.hold = null; delete r.hold;
+      r.stages = (r.stages || []).concat([{ stage: 'Gloria Review', at: new Date().toISOString(), by: 'Source validation (rules) · run by ' + who, role: 'system', reason: reason, next: next }]);
+      r.stage = 'Gloria Review'; r.gloriaNext = next;
+    } else if (out === 'Unsuitable') { r.hold.state = 'reviewed · unsuitable'; }
+    else { r.hold.state = 'reviewed · needs manual review'; }
+    st.getRange(row + 1, 2, 1, 3).setValues([[JSON.stringify(r), 'Source validation', Date.now()]]);
+    done++;
+  }
+  var remaining = todo.length - done;
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), who, 'source validation', batch + ' · reviewed ' + done + ' · remaining ' + remaining]);
+  return { reviewed: done, remaining: remaining };
+}
+function validationStatus_(batch) {
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), out = { total: 0, reviewed: 0, outcome: {}, kind: {}, type: {}, records: [] };
+  for (var i = 1; i < rows.length; i++) { if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v) continue;
+    var inB = (v.hold && v.hold.batch === batch) || (v.validation && v.validation.batch === batch); if (!inB) continue; out.total++;
+    var V = v.validation; if (!V) continue; out.reviewed++;
+    out.outcome[V.outcome] = (out.outcome[V.outcome] || 0) + 1; out.kind[V.kind] = (out.kind[V.kind] || 0) + 1; out.type[V.type] = (out.type[V.type] || 0) + 1;
+    out.records.push({ id: v.id, name: v.name, status: (V.checks.registration || {}).status || 'UNKNOWN', website: v.domain || '', type: V.type, conf: V.typeConfidence, kind: V.kind, pay: (V.paymentUse || []).map(function (x) { return x.use; }).join(', '), outcome: V.outcome, reason: V.reason, next: V.nextAction }); }
+  return { ok: true, batch: batch, summary: out };
 }

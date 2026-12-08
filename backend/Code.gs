@@ -1667,10 +1667,10 @@ function sourceValidationRun_(batch, budgetS, who) {
     if (ch && ch.status && !active) { out = 'Unsuitable'; reason = 'Company is ' + ch.status + ' at Companies House'; next = 'None'; }
     else if (dormant) { out = 'Unsuitable'; reason = 'Last accounts filed as dormant: no trading'; next = 'Re-check in 6 months'; }
     else if (/Affiliate|Consultancy/.test(type) && conf !== 'Low') { out = 'Unsuitable'; reason = type + ': does not take payments from players/customers itself'; next = 'None'; }
-    else if (site && conf !== 'Low' && /operator|Platform provider|developer/i.test(type) && (pu.length || /Platform provider|operator/.test(type)) && !red) {
+    else if (active && site && conf !== 'Low' && /operator|Platform provider|developer/i.test(type) && (pu.length || /Platform provider|operator/.test(type)) && !red) {
       out = 'Suitable'; reason = type + ' with ' + (pu.length ? 'payment-use-case signals (' + pu.map(function (x) { return x.use; }).join(', ') + ')' : 'a business model that collects payments');
       next = /Platform/.test(type) ? 'Gloria: confirm the platform serves third-party merchants, then route to the partner path' : 'Gloria: confirm how they take payments today, payment pain points and monthly volume (currently UNKNOWN)'; }
-    else { out = 'Uncertain'; reason = !site ? 'No verified official website, so business model and payments cannot be checked' : red ? 'Registry red flags (' + [ch.insolvency ? 'insolvency history' : '', ch.liquidated ? 'liquidated' : '', ch.accountsOverdue ? 'accounts overdue' : ''].filter(String).join(', ') + ')' : conf === 'Low' ? 'Website does not make the business type clear' : 'Business type found but no payment-use-case evidence';
+    else { out = 'Uncertain'; reason = !active ? 'Current Companies House status could not be confirmed' : !site ? 'No verified official website, so business model and payments cannot be checked' : red ? 'Registry red flags (' + [ch.insolvency ? 'insolvency history' : '', ch.liquidated ? 'liquidated' : '', ch.accountsOverdue ? 'accounts overdue' : ''].filter(String).join(', ') + ')' : conf === 'Low' ? 'Website does not make the business type clear' : 'Business type found but no payment-use-case evidence';
       next = !site ? 'Manual review: find and confirm the official website (Website review tab)' : 'Manual review of the website'; }
     V.outcome = out; V.reason = reason; V.nextAction = next; V.review = out === 'Uncertain';
     r.validation = V;

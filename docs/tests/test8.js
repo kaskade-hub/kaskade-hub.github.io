@@ -29,4 +29,7 @@ t('evidence has source, date, label',g(1).evidence.filter(e=>e.source==='source 
 const r2=A.sourceValidationRun_('CH-gaming-2026-12-08',200,'x');t('re-run is a no-op',r2.reviewed===0);
 const vs=call({action:'validation_status',key:C.Max,batch:'CH-gaming-2026-12-08'});t('status summary',vs.ok&&vs.summary.total===4&&vs.summary.outcome.Suitable===1,JSON.stringify(vs.summary.outcome));
 t('Gloria cannot read validation status',call({action:'validation_status',key:C.Gloria,batch:'x'}).ok===false);
+delete props.CH_KEY;FIX.unshift({match:'nokey-studio.co.uk',body:'<title>NK</title>NoKey Studio Ltd company no. 00000009. Our games on Steam. In-app purchases.'});
+call({action:'push',key:C.Nae,items:[{k:'lead:9',v:mk(9,'NoKey Studio Ltd','00000009','nokey-studio.co.uk')}]});A.holdBatch_('B2',[9],'x','Admin');A.sourceValidationRun_('B2',100,'Admin');
+t('unconfirmed registration status → Uncertain, not Suitable',g(9).validation.outcome==='Uncertain'&&/could not be confirmed/.test(g(9).validation.reason),JSON.stringify(g(9).validation.outcome));
 console.log(R.join('\n'));

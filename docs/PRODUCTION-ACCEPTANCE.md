@@ -455,3 +455,41 @@ Production stays on backend v21 / frontend deea9cf. Branch `v3-phase0-1` (commit
 
 - Classification: 626 direct merchant, 1 formal platform partner (Netgen Esports).
 - Earlier discrepancy: the 7 Dec preview's sheet held 512 real records plus 520 synthetic rows. One real record (Unreal Solutions) had been moved to Gloria Review by a staging-only test of source validation, so the 512 total included one test-modified record. The fresh copy has no test changes.
+
+## 9 Dec 2026 01:05: CH gaming narrowing deployed (approved commit 6b73905)
+- Production backend: **version 24 = commit 6b73905** (Head = same code). Frontend unchanged: index.html identical to 97a01e2 (main at c229187, docs only).
+- Backups: data "Store backup 2026-12-08-17-04" (taken immediately before). Code: version 23 = 97a01e2; Head matched it before the change.
+- Rollback: Manage deployments → Edit → Version 23 → Deploy, and paste 97a01e2 Code.gs into the editor so the scheduled jobs (which run Head) also roll back.
+- Tests before deploy (harness, on 6b73905): all suites pass, plus test11 (7/7):
+  - the daily cap admits exactly 25 of 35 eligible companies;
+  - companies excluded by the cap are recorded with a reason;
+  - every new record is held server-side;
+  - neither Gloria nor an outdated frontend can lift the hold or move a held record to Gloria;
+  - the other five searches run unchanged.
+- Browser tests on 6b73905, all passing: e2e 27, prod 9, v2 27, sup 14, imp 13.
+- Production checks: env=production. Without a code, source_report and validation_release return "unauthorised". Gloria gets "Only Max or an administrator can release…" and is refused the source report. 627 records; all 98 of the 8 Dec batch still held; 0 in Gloria.
+- Kraxon Publishing: outcome Unsuitable on Nae's approval. Record, website, evidence and the original + corrected review kept (validation.history / previous); audit row written.
+- First real run with the narrowing: 9 Dec 06:30. A check is scheduled for 07:05 (it also applies the approved precautionary hold if anything is unheld).
+### Phase 2 preview v3 (staging copy taken 9 Dec 01:08 Taipei; production unchanged)
+- Records: 627 counted once, 0 duplicates, 0 synthetic, 0 unmapped.
+- Before → after:
+
+| Legacy stage | Records | Proposed lifecycle |
+|---|---|---|
+| Discovered | 308 | Discovered |
+| Potential Fit | 317 | 314 Researching; 3 no change |
+| Insufficient Information | 2 | Researching |
+| **Total** | **627** | **627** |
+
+- Sirplay, Tradona Markets, Netgen Esports: lifecycle "No change: stays at Potential Fit", substatus "Pending manual review", decision "NO: stays at Potential Fit until manually reviewed". The note says the same.
+- Classification (evidence-based):
+
+| Classification | Records | Rule |
+|---|---|---|
+| Confirmed direct merchant | 17 | Verified website + operator/forex + a licence or payment methods shown; a crypto mention alone does not count |
+| Potential direct merchant | 212 | Includes 6 that look like content/affiliate/event sites and need review |
+| Platform integration candidate | 0 | |
+| Formal platform partner | 1 | Netgen Esports |
+| Unclassified / insufficient evidence | 397 | Mostly Companies House SIC-only records |
+
+- Tests: test9 14/14, test12 10/10.

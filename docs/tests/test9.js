@@ -8,13 +8,14 @@ const p=A.lifecycleMigrationPreview();const tab=book.sheets['Lifecycle migration
 t('preview changes no record',JSON.stringify(S.filter(r=>/^lead:/.test(r[0])))===before);
 t('one preview row per record',tab.length-1===recs.length);
 t('Potential Fit → Researching, legacy stage kept',row(2)[3]==='Researching'&&row(2)[2]==='Potential Fit');
-t('Potential Fit with class A flagged ambiguous, not migrated automatically',row(3)[7]==='YES'&&/NO/.test(row(3)[9]));
+t('Potential Fit with class A: lifecycle, decision and note all say it stays at Potential Fit',row(3)[7]==='YES'&&/stays at Potential Fit/.test(row(3)[3])&&/stays at Potential Fit/.test(row(3)[9])&&/Stays at Potential Fit/.test(row(3)[8]),JSON.stringify(row(3)));
 t('Gloria Review/Validated/Max Approval → Qualified with substatus',row(5)[3]==='Qualified'&&row(5)[4]==='Gloria Review'&&row(6)[4]==='Gloria Validated'&&row(7)[4]==='Max Approval');
 t('Nurture stays Nurture (not Lost)',row(9)[3]==='Nurture');
 t('Rejected → Lost keeping the reason',row(10)[3]==='Lost'&&/Not a fit/.test(row(10)[4]));
 t('Rejected without reason flagged',row(11)[7]==='YES');
 t('suppressed record already Contacted → Suppressed + ambiguous',row(12)[3]==='Suppressed'&&row(12)[7]==='YES');
 t('platform Activated flagged',row(13)[7]==='YES'&&row(13)[5]==='Formal platform partner');
+t('no evidence → Unclassified, never assumed a merchant',row(1)[5]==='Unclassified / insufficient evidence',row(1)[5]);
 t('unknown stage flagged with no lifecycle',row(14)[7]==='YES'&&row(14)[3]==='');
 const rc=book.sheets['Lifecycle migration preview · reconciliation'].rows;const val=k=>(rc.find(r=>r[0]===k)||[])[1];
 t('reconciliation: totals before = after = records, no duplicate keys',val('Totals match')==='YES'&&val('Duplicate record keys')===0&&val('Production records counted')===recs.length,JSON.stringify(rc));

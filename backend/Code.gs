@@ -1724,20 +1724,22 @@ var LC_MAP_ = {
 function lifecyclePreview_(v) {
   var st = v.stage || '', m = LC_MAP_[st], amb = [], lc = m ? m[0] : '', sub = m ? m[1] : '';
   if (!m) amb.push('Unknown legacy stage "' + st + '"');
-  if (st === 'Potential Fit' && v.opp && /^[ABCD]$/.test(v.opp.cls)) amb.push('Payment opportunity class ' + v.opp.cls + ' may support a more advanced state; kept at Researching for review');
+  var hold_ = false;
+  if (st === 'Potential Fit' && v.opp && /^[ABCD]$/.test(v.opp.cls)) { amb.push('Payment opportunity class ' + v.opp.cls + ' noted; it does not promote the record by itself. Stays at Potential Fit until manually reviewed'); hold_ = true; }
   if (st === 'Rejected') { var why = v.rejectionReason || (v.max && v.max.reason) || (v.gloria && v.gloria.reason) || (v.autoRejected ? 'Automatic rejection (eligibility rules)' : ''); sub = 'Rejected' + (why ? ': ' + why : ''); if (!why) amb.push('Rejected with no recorded reason'); }
   if (v.entityType === 'platform' && st === 'Activated') amb.push('Platform partner marked Activated: platforms are never activated merchants');
   if (v.suppression && v.suppression.suppressed) { sub = (lc || st) + (sub ? ' · ' + sub : '') + ' (suppressed: ' + (v.suppression.status || '') + ')'; if (OUTREACH_STAGES_[st] || st === 'Activated') amb.push('Suppressed record is already at ' + st + ': needs a human decision'); lc = 'Suppressed'; }
   if (v.hold) sub = (sub ? sub + ' · ' : '') + 'held: ' + v.hold.queue;
-  var classification = v.entityType === 'platform' ? 'Formal platform partner' : v.integration === 'PLATFORM INTEGRATION CANDIDATE' ? 'Platform integration candidate' : 'Direct merchant';
-  return { legacyStage: st, lifecycle: amb.length && !m ? '' : lc, substatus: sub, classification: classification, partnerStage: v.entityType === 'platform' ? (v.partnerStage || 'Discovered') : '', ambiguous: amb.length > 0, ambiguity: amb.join('; '), migrate: amb.length ? 'NO: manual decision' : 'yes' };
+  var cl = classify5_(v);
+  if (hold_) { lc = 'No change: stays at ' + st; sub = 'Pending manual review'; }
+  return { classBasis: cl.basis, legacyStage: st, lifecycle: amb.length && !m ? '' : lc, substatus: sub, classification: cl.cls, partnerStage: v.entityType === 'platform' ? (v.partnerStage || 'Discovered') : '', ambiguous: amb.length > 0, ambiguity: amb.join('; '), migrate: hold_ ? 'NO: stays at ' + st + ' until manually reviewed' : amb.length ? 'NO: manual decision' : 'yes' };
 }
 function lifecycleMigrationPreview(tabName) {
-  var rows = sheet_('Store', STORE).getDataRange().getValues(), out = [['Record', 'Name', 'Legacy stage (kept as legacyStage)', 'Proposed lifecycle', 'Substatus', 'Classification', 'Partner stage', 'Ambiguous', 'Ambiguity', 'Would migrate automatically', 'Synthetic test record']], sum = {}, amb = 0;
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), out = [['Record', 'Name', 'Legacy stage (kept as legacyStage)', 'Proposed lifecycle', 'Substatus', 'Classification', 'Partner stage', 'Ambiguous', 'Ambiguity', 'Would migrate automatically', 'Synthetic test record', 'Classification basis']], sum = {}, amb = 0;
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v) continue;
     var p = lifecyclePreview_(v), syn = isSynthOnly_(v) || !!v.batch && !!v.synthetic;
-    out.push([rows[i][0], v.name || '', p.legacyStage, p.lifecycle, p.substatus, p.classification, p.partnerStage, p.ambiguous ? 'YES' : '', p.ambiguity, p.migrate, syn ? 'yes' : '']);
+    out.push([rows[i][0], v.name || '', p.legacyStage, p.lifecycle, p.substatus, p.classification, p.partnerStage, p.ambiguous ? 'YES' : '', p.ambiguity, p.migrate, syn ? 'yes' : '', p.classBasis]);
     if (!syn) { var key = (p.legacyStage || '(none)') + ' → ' + (p.lifecycle || '?'); sum[key] = (sum[key] || 0) + 1; if (p.ambiguous) amb++; }
   }
   var b = book_(), name = tabName || 'Lifecycle migration preview', sh = b.getSheetByName(name); if (sh) b.deleteSheet(sh); sh = b.insertSheet(name);
@@ -1745,10 +1747,10 @@ function lifecycleMigrationPreview(tabName) {
   // Reconciliation: every record exactly once, before (legacy stage) vs after (lifecycle), synthetic excluded
   var keys = {}, dupKeys = 0, before = {}, after = {}, real = 0, synth = 0, ambN = 0, unm = 0;
   for (var j = 1; j < out.length; j++) { var o = out[j]; if (keys[o[0]]) dupKeys++; keys[o[0]] = 1; if (o[10] === 'yes') { synth++; continue; } real++;
-    before[o[2] || '(none)'] = (before[o[2] || '(none)'] || 0) + 1; var af = o[9] === 'yes' ? o[3] : 'Stays at legacy stage (manual decision)'; after[af] = (after[af] || 0) + 1; if (o[7] === 'YES') ambN++; if (!o[3]) unm++; }
+    before[o[2] || '(none)'] = (before[o[2] || '(none)'] || 0) + 1; var af = o[9] === 'yes' ? o[3] : 'No change: stays at legacy stage (manual decision)'; after[af] = (after[af] || 0) + 1; if (o[7] === 'YES') ambN++; if (!o[3]) unm++; }
   var rec = [['Reconciliation', 'Count'], ['Store rows read (lead records)', out.length - 1], ['Duplicate record keys', dupKeys], ['Synthetic test records (excluded from totals)', synth], ['Production records counted', real], ['Ambiguous (not migrated automatically)', ambN], ['Unmapped legacy stages', unm], ['', ''], ['BEFORE: legacy stage', 'Records']];
   Object.keys(before).sort().forEach(function (k) { rec.push([k, before[k]]); }); var bt = 0; Object.keys(before).forEach(function (k) { bt += before[k]; }); rec.push(['Total before', bt]); rec.push(['', '']); rec.push(['AFTER: proposed lifecycle', 'Records']);
-  Object.keys(after).sort().forEach(function (k) { rec.push([k, after[k]]); }); var at = 0; Object.keys(after).forEach(function (k) { at += after[k]; }); rec.push(['Total after', at]); rec.push(['', '']); rec.push(['Totals match', bt === at && bt === real ? 'YES' : 'NO']);
+  Object.keys(after).sort().forEach(function (k) { rec.push([k, after[k]]); }); var at = 0; Object.keys(after).forEach(function (k) { at += after[k]; }); rec.push(['Total after', at]); rec.push(['', '']); rec.push(['Totals match', bt === at && bt === real ? 'YES' : 'NO']); rec.push(['', '']); rec.push(['CLASSIFICATION', 'Records']); var cc = {}; for (var c2 = 1; c2 < out.length; c2++) if (out[c2][10] !== 'yes') cc[out[c2][5]] = (cc[out[c2][5]] || 0) + 1; Object.keys(cc).sort().forEach(function (k) { rec.push([k, cc[k]]); });
   var rn = name + ' · reconciliation', rs = b.getSheetByName(rn); if (rs) b.deleteSheet(rs); rs = b.insertSheet(rn); rs.getRange(1, 1, rec.length, 2).setValues(rec);
   Logger.log('PREVIEW ' + JSON.stringify({ rows: out.length - 1, ambiguous: amb, mapping: sum }));
   return { rows: out.length - 1, ambiguous: amb, mapping: sum };
@@ -1784,4 +1786,24 @@ function sourceReport_() {
     if (v.hold) o.held++; }
   var list = Object.keys(R).map(function (k) { var o = R[k]; o.duplicateRate = o.discovered ? Math.round(o.duplicates / o.discovered * 100) : 0; return o; });
   return { ok: true, at: new Date().toISOString(), sources: list, note: 'discovered/duplicates/excluded come from scheduled and manual discovery runs; the other columns are counted from the current records. "Identified" means an official website confirmed by registry number, human confirmation or research evidence. "Operators" need a licence on the website or a website-confirmed gambling business; registry codes alone do not count.' };
+}
+
+/** Evidence-based company classification (Phase 2). Unknown business models stay unclassified. */
+function classify5_(v) {
+  var site = v.site || {}, V = v.validation || {}, ds = v.domainSource || {}, cat = v.category || '';
+  var verifiedSite = !!v.domain && (/registry|confirm/i.test(ds.method || '') || ds.confidence === 'High' || v.researchStatus === 'evidence');
+  if (v.entityType === 'platform') return { cls: 'Formal platform partner', basis: 'Evidence of serving multiple merchants: ' + ((v.platform || {}).evidence || []).slice(0, 2).join('; ') };
+  if (v.integration === 'PLATFORM INTEGRATION CANDIDATE' || V.kind === 'Platform-partner candidate') return { cls: 'Platform integration candidate', basis: 'Platform/software business with its own product; no evidence of serving many merchants' };
+  if (V.outcome === 'Unsuitable') return { cls: 'Unclassified / insufficient evidence', basis: 'Reviewed as unsuitable: ' + V.reason };
+  var direct = [];
+  if ((site.licences || []).length) direct.push('licence on website (' + site.licences.slice(0, 2).join(', ') + ')');
+  if ((site.payments || []).length) direct.push('takes payments on website (' + site.payments.slice(0, 3).join(', ') + ')');
+  if ((site.crypto || []).length) direct.push('crypto payments on website');
+  if (V.type === 'Gambling operator' && V.typeConfidence !== 'Low') direct.push('website shows a gambling operator');
+  if (v.inbound || v.listType === 'customer') direct.push('merchant itself applied or is an existing customer');
+  if (verifiedSite && direct.length) return { cls: 'Confirmed direct merchant', basis: 'Verified website ' + v.domain + ' · ' + direct.join('; ') };
+  var merchantCat = /operator|forex|game developer|esports/i.test(cat);
+  var thirdParty = /Wikidata/.test(v.source || '') || (V.type && !/registry code only|UNKNOWN/.test(V.type)) || verifiedSite;
+  if (merchantCat && thirdParty && !/registry code only/.test(V.type || '')) return { cls: 'Potential direct merchant', basis: cat + ' per ' + (/Wikidata/.test(v.source || '') ? 'Wikidata' : 'website') + (direct.length ? '; ' + direct.join('; ') : '; payment use not yet shown') };
+  return { cls: 'Unclassified / insufficient evidence', basis: (/registry code only/.test(V.type || '') || /Companies House/.test(v.source || '') && !verifiedSite) ? 'Companies House SIC code only (self-declared); business model not verified' : 'Business model not established (' + (cat || 'no category') + ')' };
 }

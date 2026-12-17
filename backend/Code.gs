@@ -56,7 +56,7 @@ function doPost(e) {
   } catch (err) {
     return out_({ ok: false, error: 'bad request' });
   }
-  if (body.action === 'qstatus') { var q = qcfg_(); return out_({ ok: true, open: !!q.approved, reply: q.approved ? (q.reply || '') : '', privacy: q.approved ? (q.privacy || '') : '' }); }
+  if (body.action === 'qstatus') { var q = qcfg_(); return out_({ ok: true, open: !!q.approved, reply: q.approved ? (q.reply || '') : '', privacy: q.approved ? (q.privacy || '') : '', googleClientId: PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '' }); }
   if (body.action === 'apply') { if (!qcfg_().approved) return out_({ ok: false, error: 'This questionnaire is not open yet.' }); return out_(apply_(body.form || {})); }
   const who = auth_(body);
   if (!who) return out_({ ok: false, error: 'unauthorised' });
@@ -514,12 +514,54 @@ function testResearch() {
 function hash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))); }
 function users_() { return safeParse_(PropertiesService.getScriptProperties().getProperty('USERS')) || {}; }
 function auth_(body) {
-  var props = PropertiesService.getScriptProperties();
+  if (body.idToken) return googleAuth_(String(body.idToken));
   var key = String(body.key || '');
   if (!key) return null;
   var u = users_()[hash_(key)];
   return u ? { name: u.name, role: u.role } : null;
 }
+/* ---------- Sign in with Google (alongside access codes) ----------
+ * Script properties: GOOGLE_CLIENT_ID (the OAuth web client id, public) and
+ * GOOGLE_USERS = {"email@x.com":{"name":"Nae","role":"admin"}, ...}. Only listed, verified emails get in.
+ * The ID token is checked with Google's tokeninfo endpoint: audience, issuer, expiry and email_verified.
+ * Verified results are cached (by token hash) for at most 5 minutes and never beyond the token's expiry.
+ */
+function googleUsers_() { return safeParse_(PropertiesService.getScriptProperties().getProperty('GOOGLE_USERS')) || {}; }
+function googleAuth_(tok) {
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(tok) || tok.length > 4096) return null;
+  var cid = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
+  if (!cid) return null;
+  var ck = 'gid:' + hash_(tok), cache = CacheService.getScriptCache(), hit = cache.get(ck);
+  var info = hit ? safeParse_(hit) : null;
+  if (!info) {
+    var r;
+    try { r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tok), { muteHttpExceptions: true }); }
+    catch (e) { return null; }
+    if (r.getResponseCode() !== 200) return null;
+    info = safeParse_(r.getContentText());
+    if (!info) return null;
+    var left = Number(info.exp) - Math.floor(Date.now() / 1000);
+    if (left > 30) cache.put(ck, JSON.stringify(info), Math.min(300, left - 10));
+  }
+  return googleCheck_(info, cid, googleUsers_(), Math.floor(Date.now() / 1000));
+}
+/** Pure check, unit-tested. */
+function googleCheck_(info, cid, users, nowSec) {
+  if (!cid || !info || info.aud !== cid) return null;
+  if (['accounts.google.com', 'https://accounts.google.com'].indexOf(info.iss) < 0) return null;
+  if (!(Number(info.exp) > nowSec)) return null;
+  if (!(info.email_verified === true || info.email_verified === 'true')) return null;
+  var u = users[String(info.email || '').toLowerCase()];
+  return u && ['admin', 'gloria', 'max'].indexOf(u.role) >= 0 ? { name: u.name, role: u.role, via: 'google' } : null;
+}
+/** Run from the editor: allow a Google account. e.g. allowGoogleUser('me@gmail.com','Nae','admin') */
+function allowGoogleUser(email, name, role) {
+  if (['admin', 'gloria', 'max'].indexOf(role) < 0) throw new Error('role must be admin, gloria or max');
+  var all = googleUsers_(); all[String(email).toLowerCase()] = { name: name, role: role, added: new Date().toISOString() };
+  PropertiesService.getScriptProperties().setProperty('GOOGLE_USERS', JSON.stringify(all));
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'Administrator (editor)', 'security', 'Google sign-in allowed for ' + name + ' (' + role + ')']);
+}
+function removeGoogleUser(email) { var all = googleUsers_(); delete all[String(email).toLowerCase()]; PropertiesService.getScriptProperties().setProperty('GOOGLE_USERS', JSON.stringify(all)); }
 /** Run from the editor: creates (or replaces) a personal code. Logs the code once; it is stored only as a hash. */
 function createUser(name, role) {
   if (['admin', 'gloria', 'max'].indexOf(role) < 0) throw new Error('role must be admin, gloria or max');

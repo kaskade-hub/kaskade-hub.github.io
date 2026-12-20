@@ -2163,6 +2163,13 @@ document.addEventListener('click',async e=>{const one=e.target.closest&&e.target
  (one||all).disabled=true;const r=await kRelease(ids,reason.trim());
  const msg=`${r.ok} approved for Gloria.`+(r.fail.length?` ${r.fail.length} could not be approved: ${r.fail[0]}`:"");window.KRELMSG=msg;
  try{kPipeRender();}catch(x){} if(one){try{lp(ids[0]);}catch(x){}} if(!$('krelmsg'))alert(msg);},true);
+
+/* ---- auto-update: when a newer hub version is published, reload by itself (never while typing) ---- */
+var KBUILD="20261220084117";
+async function kCheckUpdate(){try{if(location.protocol!=="https:")return;const t=await (await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"})).text();const m=t.match(/var KBUILD="([^"]+)"/);if(!m||m[1]===KBUILD||m[1]==="__KBUILD__")return;
+ const busy=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.value;};
+ const go=()=>{if(busy()){setTimeout(go,30000);return;}let n=document.getElementById('kupd');if(!n){n=document.createElement('div');n.id='kupd';n.className='kwarn';n.style.cssText='position:fixed;bottom:16px;right:16px;z-index:9999;max-width:320px';n.textContent='A new version of the hub is ready. Updating in a moment…';document.body.appendChild(n);}setTimeout(()=>location.reload(),4000);};go();}catch(e){}}
+setInterval(kCheckUpdate,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)kCheckUpdate();});
 /* ---- theme ---- */
 function kTheme(m){try{localStorage.setItem('kx-theme',m);}catch(e){}const t=m==="auto"?(matchMedia('(prefers-color-scheme: light)').matches?"light":"dark"):m;document.documentElement.dataset.theme=t;document.querySelectorAll('[data-thm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.thm===m));}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-thm]');if(b)kTheme(b.dataset.thm);});

@@ -645,7 +645,59 @@ function connectors_() {
 function norm_(s) { return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|llc|inc|plc|gmbh|s\.?a\.?|b\.?v\.?|corp(oration)?|holdings?|group|co)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); }
 function dom_(s) { return String(s || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#\s]/)[0]; }
 /** Triggers pass an event with triggerUid; a run started by hand from the editor doesn't, so it is labelled differently. */
-function dailyDiscovery(e) { runDiscovery_(e && e.triggerUid ? 'Daily schedule' : 'Editor run'); }
+function dailyDiscovery(e) { runDiscovery_(e && e.triggerUid ? 'Daily schedule' : 'Editor run'); try { telegramDigest_(false); } catch (err) { console.error('telegram digest: ' + err); } }
+/* ---------- Telegram team notifications (team group only; never merchants) ----------
+ * Script properties: TELEGRAM_TOKEN (secret, set by Nae), TELEGRAM_CHAT_ID (found by telegramFindChat),
+ * TELEGRAM_HANDLES (optional JSON, default {"Max":"Max_Bavar","Gloria":"Gigi_PH_23","Nae":"Nae_PH_23"}).
+ */
+function tgProps_() { var p = PropertiesService.getScriptProperties(); return { token: p.getProperty('TELEGRAM_TOKEN'), chat: p.getProperty('TELEGRAM_CHAT_ID'), handles: safeParse_(p.getProperty('TELEGRAM_HANDLES')) || { Max: 'Max_Bavar', Gloria: 'Gigi_PH_23', Nae: 'Nae_PH_23' } }; }
+function tgSend_(text) {
+  var t = tgProps_(); if (!t.token || !t.chat) return { ok: false, error: 'Telegram not configured' };
+  if (env_() === 'staging') return { ok: false, error: 'staging: not sent' };
+  var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + t.token + '/sendMessage', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ chat_id: t.chat, text: text, disable_web_page_preview: true }) });
+  return safeParse_(r.getContentText()) || { ok: false, error: 'HTTP ' + r.getResponseCode() };
+}
+/** Run from the editor once after adding the bot and sending /start@bot in the group. */
+function telegramFindChat() {
+  var t = tgProps_(); if (!t.token) throw new Error('Set TELEGRAM_TOKEN first');
+  var r = safeParse_(UrlFetchApp.fetch('https://api.telegram.org/bot' + t.token + '/getUpdates', { muteHttpExceptions: true }).getContentText()) || {};
+  var chats = {}; (r.result || []).forEach(function (u) { var m = u.message || u.my_chat_member || u.edited_message; var c = m && m.chat; if (c && /group/.test(c.type)) chats[c.id] = c.title; });
+  var ids = Object.keys(chats); if (!ids.length) throw new Error('No group found: send /start@yourbot in the group, then run again');
+  var pick = ids.filter(function (i) { return /Gloria|Max|Kaskade/i.test(chats[i]); })[0] || ids[0];
+  PropertiesService.getScriptProperties().setProperty('TELEGRAM_CHAT_ID', String(pick));
+  Logger.log('Telegram group set: ' + chats[pick]); return chats[pick];
+}
+function tgBizDays_(from) { var d = new Date(from), n = 0, now = new Date(); if (isNaN(d)) return 0; while (d < now) { d.setDate(d.getDate() + 1); var w = d.getDay(); if (w && w !== 6 && d <= now) n++; } return n; }
+/** Builds the daily message. force=true sends even when nobody needs to act (used by telegramTest). */
+function telegramDigest_(force) {
+  var t = tgProps_(); if (!t.token || !t.chat) return 'not configured';
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), dayAgo = Date.now() - 26 * 3600e3;
+  var c = { fresh: 0, held: 0, gloria: 0, gloriaLate: 0, max: 0, maxLate: 0, web: 0, supRev: 0 };
+  for (var i = 1; i < rows.length; i++) {
+    if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || v.listType || v.historical) continue;
+    if (v.added && Date.parse(v.added) > dayAgo) c.fresh++;
+    var st = v.stage || '', last = (v.stages || []).filter(function (x) { return x.stage === st; }).pop(), age = tgBizDays_((last && last.at) || v.added);
+    if (v.hold && v.hold.queue === 'Source Validation') { c.held++; continue; }
+    if (st === 'Gloria Review' || st === 'Research Qualified') { c.gloria++; if (age > 2) c.gloriaLate++; }
+    if (st === 'Gloria Validated' || st === 'Max Approval') { c.max++; if (age > 3) c.maxLate++; }
+    if (v.recovery && v.recovery.status === 'review') c.web++;
+    if (v.suppression && v.suppression.review) c.supRev++;
+  }
+  var h = t.handles, L = ['🔎 Kaskade daily update', 'New companies found today: ' + c.fresh];
+  var maxN = c.held + c.max + c.supRev, act = false;
+  if (maxN) { act = true; L.push('', '@' + h.Max + ' you have ' + maxN + ' to review:' + (c.held ? '\n• ' + c.held + ' in Source Validation' : '') + (c.max ? '\n• ' + c.max + ' waiting for your approval' + (c.maxLate ? ' (' + c.maxLate + ' overdue)' : '') : '') + (c.supRev ? '\n• ' + c.supRev + ' possible do-not-contact matches' : '')); }
+  if (c.gloria) { act = true; L.push('', '@' + h.Gloria + ' ' + c.gloria + ' companies are ready for qualification' + (c.gloriaLate ? ' (' + c.gloriaLate + ' overdue)' : '') + '.'); }
+  if (c.web) { act = true; L.push('', '@' + h.Nae + ' ' + c.web + ' websites to confirm.'); }
+  if (!act && !force) return 'nothing to report';
+  if (!act) L.push('', 'Nothing needs anyone today. ✅');
+  L.push('', 'Open the hub: https://kaskade-hub.github.io');
+  var res = tgSend_(L.join('\n'));
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'System', 'notify', 'Telegram daily update ' + (res.ok ? 'sent' : 'failed: ' + (res.description || res.error))]);
+  return res.ok ? 'sent' : (res.description || res.error);
+}
+/** Editor: find the group (if needed) and send a test digest now. */
+function telegramTest() { if (!tgProps_().chat) telegramFindChat(); var r = telegramDigest_(true); Logger.log(r); return r; }
 function installDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyDiscovery' || t.getHandlerFunction() === 'hourlyResearch') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dailyDiscovery').timeBased().everyDays(1).atHour(6).create();

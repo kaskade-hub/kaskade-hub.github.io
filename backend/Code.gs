@@ -467,6 +467,46 @@ function site_(domain) {
   if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) return [{ domain: d, blocked: true, src: 'Website check', note: 'The site shows a bot check. Not bypassed; check it by hand.' }];
   return [parseSite_(d, html, base)];
 }
+/* ---- Deep research: the company's own payment/licence/about pages (same site, public, robots respected) ---- */
+var DEEP_RE_ = /(payment|deposit|withdraw|cashier|banking|payout|funding|faq|help|licen[cs]|regulat|about|terms)/i;
+function robotsDisallow_(txt) { var out = [], applies = false; String(txt || '').split(/\r?\n/).forEach(function (line) { var m = line.replace(/#.*/, '').trim().match(/^(user-agent|disallow)\s*:\s*(.*)$/i); if (!m) return; if (/user-agent/i.test(m[1])) applies = (m[2].trim() === '*' || /kaskade/i.test(m[2])); else if (applies && m[2].trim()) out.push(m[2].trim()); }); return out; }
+function deepLinks_(domain, html, disallow) {
+  var seen = {}, picks = [], host = domain.replace(/^www\./, ''), re = /<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi, m;
+  while ((m = re.exec(html)) && picks.length < 40) {
+    var href = m[1].trim(), label = m[2].replace(/<[^>]+>/g, ' ');
+    if (/^(mailto|tel|javascript):/i.test(href)) continue;
+    var url = /^https?:\/\//i.test(href) ? href : 'https://' + domain + (href.charAt(0) === '/' ? '' : '/') + href;
+    var u = url.match(/^https?:\/\/([^\/?#]+)(\/[^?#]*)?/i); if (!u) continue;
+    if (u[1].toLowerCase().replace(/^www\./, '') !== host) continue;           // same company site only
+    var path = u[2] || '/'; if (path === '/' || seen[path]) continue;
+    if (disallow.some(function (d) { return path.indexOf(d) === 0; })) continue; // respect robots.txt
+    if (/\.(pdf|jpg|png|zip|svg)$/i.test(path) || /login|sign-?in|register|account|cart/i.test(path)) continue; // no logins
+    if (!DEEP_RE_.test(path + ' ' + label)) continue;
+    seen[path] = 1; picks.push({ url: 'https://' + u[1] + path, score: /payment|deposit|withdraw|cashier|banking|payout/i.test(path + label) ? 0 : /licen|regulat/i.test(path + label) ? 1 : 2 });
+  }
+  picks.sort(function (a, b) { return a.score - b.score; });
+  return picks.slice(0, rcfg_('DEEP_PAGES', 4)).map(function (p) { return p.url; });
+}
+function deepFacts_(text) {
+  var f = {};
+  var po = text.match(/(withdrawals?|payouts?|cash ?outs?)[^.]{0,80}?(instant(ly)?|within \d+\s*(?:-\s*\d+\s*)?(?:minutes?|hours?|business days?|days?)|\d+\s*(?:-\s*\d+\s*)?(?:hours?|business days?|days?))/i);
+  if (po) f.payout = po[0].replace(/\s+/g, ' ').trim().slice(0, 120);
+  var cur = {}; (text.match(/\b(EUR|GBP|USD|PLN|BRL|CAD|AUD|NZD|SEK|NOK|DKK|CHF|JPY|INR|MXN|ZAR|TRY|CZK|HUF|RON|USDT)\b/g) || []).forEach(function (c) { cur[c] = 1; }); f.currencies = Object.keys(cur).slice(0, 10);
+  var lim = text.match(/(minimum|maximum|min\.?|max\.?)\s*(deposit|withdrawal)[^.]{0,40}?[€£$]\s?\d[\d,.]*|[€£$]\s?\d[\d,.]*[^.]{0,20}(minimum|maximum)\s*(deposit|withdrawal)/i);
+  if (lim) f.limits = lim[0].replace(/\s+/g, ' ').trim().slice(0, 100);
+  var lic = text.match(/licen[cs]e (no\.?|number)\s*[:#]?\s*[A-Z0-9\/-]{3,30}/i); if (lic) f.licenceNo = lic[0].slice(0, 80);
+  return f;
+}
+/** What the website still doesn't tell us. Only Gloria's call can fill volume and payment problems. */
+function researchGaps_(r) {
+  var s = r.site || {}, g = [];
+  if (!r.domain) return ['official website'];
+  if (!(s.payments || []).length && !(s.crypto || []).length) g.push('payment methods');
+  if (!(s.deep || {}).payout) g.push('payout / withdrawal times');
+  if (!(s.licences || []).length && /operator|forex/i.test(r.category || '')) g.push('licence');
+  if (!((s.deep || {}).currencies || []).length) g.push('currencies / countries served');
+  return g;
+}
 function parseSite_(d, html, base) {
   const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const title = ((html.match(/<title[^>]*>([^<]{0,140})/i) || [])[1] || '').trim();
@@ -721,12 +761,15 @@ function researchDue_(v, now) {
   var st = v.researchStatus;
   if (!st) return !v.lastResearched || !!v.researchAttempt; // never researched, or an old run that hung
   if (st === 'temp-fail') return !v.nextResearch || Date.parse(v.nextResearch) <= now;
-  if ((st === 'evidence' || st === 'no-evidence') && !(v.site && v.site.opp)) return true; // one-time refresh: researched before payment signals existed
+  if ((st === 'evidence' || st === 'no-evidence') && !(v.site && v.site.opp)) return true;
+  if ((st === 'evidence' || st === 'no-evidence') && !(v.site && v.site.deep)) return true; // one-time deep research // one-time refresh: researched before payment signals existed
   if (st === 'evidence' || st === 'no-evidence') return v.lastChecked && (now - Date.parse(v.lastChecked)) > rcfg_('RECHECK_DAYS', 30) * 864e5;
   return false;
 }
 function researchPri_(v) {
   var c = v.category || '', o = v.opp || {}, w = (v.site || {}).opp || {};
+  if (/Gloria Review|Research Qualified|Gloria Validated|Max Approval/.test(v.stage || '')) return -2; // Gloria's and Max's companies first
+  if (v.hold) return -1;
   if (/operator|forex/i.test(c) || /igaming|forex/.test(v.preset || '')) return 0;        // 1. Tier A operators
   if (/software vendor|platform/i.test(c) || w.platform || v.entityType === 'platform') return 1; // 2. platform candidates
   if (o.cls === 'A') return 2;                                                              // 3. direct crypto evidence
@@ -771,10 +814,15 @@ function researchBatch_(trigger, n) {
         else r.nextResearch = new Date(Date.now() + [3600e3, 4 * 3600e3, 24 * 3600e3][r.researchTries - 1]).toISOString();
       }
       r.researchStatus = status; r.lastChecked = today;
-      if (w) { applySite_(r, w); r.researchTries = 0; delete r.nextResearch; }
+      if (w) { applySite_(r, w); r.researchTries = 0; delete r.nextResearch;
+        var dp = w.deep || {}, u0 = 'https://' + r.domain + '/';
+        if (dp.payout) r.evidence.push({ field: 'payout', claim: 'Website says: "' + dp.payout + '"', label: 'CREDIBLE', url: (dp.pages || [])[0] || u0, date: today, source: 'website' });
+        if ((dp.currencies || []).length) r.evidence.push({ field: 'currencies', claim: 'Currencies on website: ' + dp.currencies.join(', '), label: 'CREDIBLE', url: u0, date: today, source: 'website' });
+        if (dp.limits) r.evidence.push({ field: 'limits', claim: 'Website says: "' + dp.limits + '"', label: 'CREDIBLE', url: (dp.pages || [])[0] || u0, date: today, source: 'website' });
+        if (dp.licenceNo) r.evidence.push({ field: 'licence', claim: 'Website states ' + dp.licenceNo + ' (not yet checked against the regulator)', label: 'CREDIBLE', url: u0, date: today, source: 'website' }); }
       else { r.lastResearched = today; r.evidence.push({ field: 'website', claim: note, label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' }); }
       if (status === 'no-evidence') r.evidence.push({ field: 'website', claim: 'Website reachable, but it names no licences, payment methods, crypto or platforms', label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' });
-      classify_(r); opportunity_(r);
+      classify_(r); opportunity_(r); r.researchGaps = researchGaps_(r);
       stats[status]++; done++; save(t);
     };
   for (var s0 = 0; s0 < Math.min(todo.length, n) && Date.now() - t0 < budget; s0 += batch) {
@@ -793,8 +841,15 @@ function researchBatch_(trigger, n) {
       if (code === 429 || code >= 500) { finish_(t, 'temp-fail', null, 'The website is temporarily unavailable (HTTP ' + code + ').'); return; }
       var html = r.getContentText().slice(0, 600000);
       if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) { finish_(t, 'blocked', null, 'The site shows a bot check. Not bypassed; check it by hand.'); return; }
-      var w = parseSite_(t.v.domain, html, 'https://' + t.v.domain);
-      if (t.v.site && t.v.site.hash === w.hash && t.v.site.opp) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
+      var dis = robots[B.indexOf(t)] && !robots[B.indexOf(t)].error && robots[B.indexOf(t)].getResponseCode() === 200 ? robotsDisallow_(robots[B.indexOf(t)].getContentText()) : [];
+      var links = [], extra = '';
+      try { links = deepLinks_(t.v.domain, html, dis); if (links.length) fetchAllSafe_(links).forEach(function (pr, k) { if (pr && !pr.error && pr.getResponseCode() === 200) extra += ' ' + pr.getContentText().slice(0, 200000); else links[k] = null; }); } catch (e) { links = []; }
+      links = links.filter(String);
+      var w = parseSite_(t.v.domain, html + extra, 'https://' + t.v.domain);
+      var plain = (html + extra).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      w.deep = deepFacts_(plain); w.deep.pages = links; w.deep.v = 1;
+      w.note = links.length ? 'Homepage and ' + links.length + ' of its own public pages read (' + links.map(function (u) { return u.replace(/^https?:\/\/[^\/]+/, ''); }).join(', ') + '). Keywords only; no personal data kept.' : w.note;
+      if (t.v.site && t.v.site.hash === w.hash && t.v.site.opp && t.v.site.deep) { t.v.lastChecked = today; t.v.researchStatus = t.v.researchStatus || 'evidence'; delete t.v.researchAttempt; stats.unchanged++; save(t); done++; return; }
       var relevant = (w.licences.length + w.crypto.length + w.payments.length + w.platforms.length + w.signals.length) > 0 || !!(w.title || w.description);
       if ((w.opp && (w.opp.platform || w.opp.b2b || w.opp.network)) || /software|platform|general it/i.test(t.v.category || '')) { try { w.platformProbe = platformProbe_(t.v.domain); } catch (e) { w.platformProbe = { error: String(e.message || e).slice(0, 100) }; } }
       finish_(t, relevant ? 'evidence' : 'no-evidence', w, '');

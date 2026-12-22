@@ -802,7 +802,7 @@ function researchBatch_(trigger, n) {
     if (researchDue_(v, now)) todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });
-  var batch = rcfg_('RESEARCH_BATCH', 5), budget = rcfg_('RESEARCH_BUDGET_S', 150) * 1000, t0 = Date.now();
+  var batch = rcfg_('RESEARCH_BATCH', 5), budget = rcfg_('RESEARCH_BUDGET_S', 120) * 1000, t0 = Date.now();
   var today = new Date().toISOString().slice(0, 10), stats = { evidence: 0, 'no-evidence': 0, blocked: 0, unreachable: 0, 'temp-fail': 0, unchanged: 0 }, done = 0;
   var save = function (t) { store.getRange(t.row, 1, 1, 4).setValues([['lead:' + t.v.id, JSON.stringify(t.v), trigger, Date.now()]]); };
   var finish_ = function (t, status, w, note) {
@@ -832,6 +832,15 @@ function researchBatch_(trigger, n) {
     var go = [];
     B.forEach(function (t, j) { var rb = robots[j]; if (rb && !rb.error && rb.getResponseCode() === 200 && robotsBlocked_(rb.getContentText())) finish_(t, 'blocked', null, 'This site asks automated tools not to read it (robots.txt). Not checked.'); else go.push(t); });
     var pages = go.length ? fetchAllSafe_(go.map(function (t) { return 'https://' + t.v.domain + '/'; })) : [];
+    var deepMap = {};
+    try {
+      var want = [];
+      go.forEach(function (t, j) { var r = pages[j]; if (!r || r.error || r.getResponseCode() !== 200) return; var rb = robots[B.indexOf(t)];
+        var dis = rb && !rb.error && rb.getResponseCode() === 200 ? robotsDisallow_(rb.getContentText()) : [];
+        deepLinks_(t.v.domain, r.getContentText().slice(0, 600000), dis).forEach(function (u) { want.push({ id: t.v.id, url: u }); }); });
+      if (want.length && Date.now() - t0 < budget * 0.6) { var got = fetchAllSafe_(want.map(function (x) { return x.url; }));
+        want.forEach(function (x, k) { var pr = got[k]; var m = deepMap[x.id] = deepMap[x.id] || { html: '', pages: [] }; if (pr && !pr.error && pr.getResponseCode() === 200) { m.html += ' ' + pr.getContentText().slice(0, 150000); m.pages.push(x.url); } }); }
+    } catch (e) { deepMap = {}; }
     go.forEach(function (t, j) {
       var r = pages[j];
       if (!r || r.error) { var msg = r && r.error || 'no response'; finish_(t, /dns|address unavailable|not found|invalid/i.test(msg) ? 'unreachable' : 'temp-fail', null, 'Website did not respond: ' + msg.slice(0, 100)); return; }
@@ -841,10 +850,7 @@ function researchBatch_(trigger, n) {
       if (code === 429 || code >= 500) { finish_(t, 'temp-fail', null, 'The website is temporarily unavailable (HTTP ' + code + ').'); return; }
       var html = r.getContentText().slice(0, 600000);
       if (/captcha|cf-challenge|are you a robot/i.test(html) && html.length < 20000) { finish_(t, 'blocked', null, 'The site shows a bot check. Not bypassed; check it by hand.'); return; }
-      var dis = robots[B.indexOf(t)] && !robots[B.indexOf(t)].error && robots[B.indexOf(t)].getResponseCode() === 200 ? robotsDisallow_(robots[B.indexOf(t)].getContentText()) : [];
-      var links = [], extra = '';
-      try { links = deepLinks_(t.v.domain, html, dis); if (links.length) fetchAllSafe_(links).forEach(function (pr, k) { if (pr && !pr.error && pr.getResponseCode() === 200) extra += ' ' + pr.getContentText().slice(0, 200000); else links[k] = null; }); } catch (e) { links = []; }
-      links = links.filter(String);
+      var dm = deepMap[t.v.id] || { html: '', pages: [] }, links = dm.pages, extra = dm.html;
       var w = parseSite_(t.v.domain, html + extra, 'https://' + t.v.domain);
       var plain = (html + extra).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       w.deep = deepFacts_(plain); w.deep.pages = links; w.deep.v = 1;
@@ -860,7 +866,7 @@ function researchBatch_(trigger, n) {
     stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
   return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
 }
-function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 30)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
+function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 20)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
 
 /* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
 var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],

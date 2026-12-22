@@ -799,6 +799,12 @@ function researchBatch_(trigger, n) {
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue;
     var v = safeParse_(rows[i][1]);
+    if (v && v.researchAttempt) { // a previous run died while reading this site (it hung): don't let it block every run
+      v.researchHangs = (v.researchHangs || 0) + 1; delete v.researchAttempt;
+      if (v.researchHangs >= 2) { v.researchStatus = 'unreachable'; v.lastChecked = new Date().toISOString().slice(0, 10); (v.evidence = v.evidence || []).push({ field: 'website', claim: 'Website kept hanging when read (twice). Check it by hand.', label: 'UNKNOWN', url: 'https://' + v.domain + '/', date: v.lastChecked, source: 'website' }); }
+      else { v.researchStatus = 'temp-fail'; v.nextResearch = new Date(now + 6 * 3600e3).toISOString(); }
+      store.getRange(i + 1, 1, 1, 4).setValues([['lead:' + v.id, JSON.stringify(v), 'Research (hang guard)', Date.now()]]); continue;
+    }
     if (researchDue_(v, now)) todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });

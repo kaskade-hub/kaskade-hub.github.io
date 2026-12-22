@@ -802,7 +802,7 @@ function researchBatch_(trigger, n) {
     if (researchDue_(v, now)) todo.push({ row: i + 1, v: v, pri: researchPri_(v) });
   }
   todo.sort(function (a, b) { return a.pri - b.pri; });
-  var batch = rcfg_('RESEARCH_BATCH', 5), budget = rcfg_('RESEARCH_BUDGET_S', 120) * 1000, t0 = Date.now();
+  var batch = rcfg_('RESEARCH_BATCH', 5), budget = rcfg_('RESEARCH_BUDGET_S', 60) * 1000, t0 = Date.now();
   var today = new Date().toISOString().slice(0, 10), stats = { evidence: 0, 'no-evidence': 0, blocked: 0, unreachable: 0, 'temp-fail': 0, unchanged: 0 }, done = 0;
   var save = function (t) { store.getRange(t.row, 1, 1, 4).setValues([['lead:' + t.v.id, JSON.stringify(t.v), trigger, Date.now()]]); };
   var finish_ = function (t, status, w, note) {
@@ -866,7 +866,7 @@ function researchBatch_(trigger, n) {
     stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
   return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
 }
-function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 20)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
+function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 10)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
 
 /* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
 var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],

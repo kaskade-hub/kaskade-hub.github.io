@@ -75,7 +75,7 @@ function doPost(e) {
   if (!who) return out_({ ok: false, error: 'unauthorised' });
   const uname = who.name;
   switch (body.action) {
-    case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now(), user: who, version: 2, env: env_() });
+    case 'ping': return out_({ ok: true, sheet: book_().getName(), now: Date.now(), user: { name: who.name, role: who.role }, version: 2, env: env_(), session: who.via === 'google' && who.email ? sessionMake_(who.email) : undefined });
     case 'pull': return out_(pull_(Number(body.since) || 0));
     case 'push': return out_(push_(uname, body.items || [], who));
     case 'research': return out_(research_(uname, body));
@@ -626,6 +626,7 @@ function testResearch() {
 function hash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))); }
 function users_() { return safeParse_(PropertiesService.getScriptProperties().getProperty('USERS')) || {}; }
 function auth_(body) {
+  if (body.session) return sessionAuth_(String(body.session));
   if (body.idToken) return googleAuth_(String(body.idToken));
   var key = String(body.key || '');
   if (!key) return null;
@@ -664,7 +665,29 @@ function googleCheck_(info, cid, users, nowSec) {
   if (!(Number(info.exp) > nowSec)) return null;
   if (!(info.email_verified === true || info.email_verified === 'true')) return null;
   var u = users[String(info.email || '').toLowerCase()];
-  return u && ['admin', 'gloria', 'max'].indexOf(u.role) >= 0 ? { name: u.name, role: u.role, via: 'google' } : null;
+  return u && ['admin', 'gloria', 'max'].indexOf(u.role) >= 0 ? { name: u.name, role: u.role, via: 'google', email: String(info.email).toLowerCase() } : null;
+}
+/* ---------- Remember this device (30 days) after a verified Google sign-in ----------
+ * Signed with SESSION_SECRET (Script Properties, created automatically, never sent to the browser).
+ * Checked on every request: signature, expiry, and that the email is STILL on GOOGLE_USERS.
+ * removeGoogleUser(email) therefore signs that person out everywhere; deleting SESSION_SECRET signs everyone out.
+ */
+var SESSION_DAYS = 30;
+function sessionSecret_() {
+  var p = PropertiesService.getScriptProperties(), s = p.getProperty('SESSION_SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SESSION_SECRET', s); }
+  return s;
+}
+function sessionSig_(payload) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, sessionSecret_())).replace(/=+$/, ''); }
+function sessionMake_(email) { var pl = String(email).toLowerCase() + '|' + (Date.now() + SESSION_DAYS * 864e5); return pl + '|' + sessionSig_(pl); }
+function sessionAuth_(t) {
+  if (t.length > 400) return null;
+  var i = t.lastIndexOf('|'); if (i < 0) return null;
+  var pl = t.slice(0, i);
+  if (sessionSig_(pl) !== t.slice(i + 1)) return null;
+  var bits = pl.split('|'); if (bits.length !== 2 || !(Number(bits[1]) > Date.now())) return null;
+  var u = googleUsers_()[bits[0]];
+  return u && ['admin', 'gloria', 'max'].indexOf(u.role) >= 0 ? { name: u.name, role: u.role, via: 'session' } : null;
 }
 /** Run from the editor: allow a Google account. e.g. allowGoogleUser('me@gmail.com','Nae','admin') */
 function allowGoogleUser(email, name, role) {

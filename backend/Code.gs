@@ -56,6 +56,14 @@ function doPost(e) {
   } catch (err) {
     return out_({ ok: false, error: 'bad request' });
   }
+  if (body.action === 'research_batch') {
+    var meB = auth_(body); if (!meB) return out_({ ok: false, error: 'unauthorised' });
+    if (['admin', 'max'].indexOf(meB.role) < 0) return out_({ ok: false, error: 'Admin or Max only' });
+    var cB = CacheService.getScriptCache(); if (cB.get('bulkResearch')) return out_({ ok: false, error: 'Research is already running. Try again in a few minutes.' });
+    cB.put('bulkResearch', '1', 360);
+    try { var rrB = researchBatch_('Bulk research (' + meB.name + ')', rcfg_('RESEARCH_PER_RUN', 10)); sheet_('Activity', ACTIVITY).appendRow([new Date(), meB.name, 'research', 'Bulk research: ' + (rrB.researched || 0) + ' websites read']); return out_({ ok: true, result: rrB }); }
+    finally { cB.remove('bulkResearch'); }
+  }
   if (body.action === 'research_one') {
     var me1 = auth_(body); if (!me1) return out_({ ok: false, error: 'unauthorised' });
     if (['admin', 'max'].indexOf(me1.role) < 0) return out_({ ok: false, error: 'Admin or Max only' });
@@ -808,10 +816,14 @@ function tgBizDays_(from) { var d = new Date(from), n = 0, now = new Date(); if 
 function telegramDigest_(force) {
   var t = tgProps_(); if (!t.token || !t.chat) return 'not configured';
   var rows = sheet_('Store', STORE).getDataRange().getValues(), dayAgo = Date.now() - 26 * 3600e3;
-  var c = { fresh: 0, held: 0, gloria: 0, gloriaLate: 0, max: 0, maxLate: 0, web: 0, supRev: 0 };
+  var c = { fresh: 0, held: 0, gloria: 0, gloriaLate: 0, max: 0, maxLate: 0, web: 0, supRev: 0, resToday: 0, queued: 0, ready: [] }, today0 = new Date().toISOString().slice(0, 10);
   for (var i = 1; i < rows.length; i++) {
     if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || v.listType || v.historical) continue;
     if (v.added && Date.parse(v.added) > dayAgo) c.fresh++;
+    if (v.domain && v.lastChecked === today0 && !v.hold) c.resToday++;
+    if (v.domain && !v.lastChecked && !v.suppression) c.queued++;
+    var ck = ((v.site || {}).deep || {}).contacts || {};
+    if (v.lastChecked === today0 && (ck.emailChecks || []).some(function (x) { return x.status === 'ok'; }) && !v.hold && !/Suppressed|Rejected/.test(v.stage || '')) c.ready.push(v.name || v.domain);
     var st = v.stage || '', last = (v.stages || []).filter(function (x) { return x.stage === st; }).pop(), age = tgBizDays_((last && last.at) || v.added);
     if (v.hold && v.hold.queue === 'Source Validation') { c.held++; continue; }
     if (st === 'Gloria Review' || st === 'Research Qualified') { c.gloria++; if (age > 2) c.gloriaLate++; }
@@ -823,6 +835,8 @@ function telegramDigest_(force) {
   var maxN = c.held + c.max + c.supRev, act = false;
   if (maxN) { act = true; L.push('', '@' + h.Max + ' you have ' + maxN + ' to review:' + (c.held ? '\n• ' + c.held + ' in Source Validation' : '') + (c.max ? '\n• ' + c.max + ' waiting for your approval' + (c.maxLate ? ' (' + c.maxLate + ' overdue)' : '') : '') + (c.supRev ? '\n• ' + c.supRev + ' possible do-not-contact matches' : '')); }
   if (c.gloria) { act = true; L.push('', '@' + h.Gloria + ' ' + c.gloria + ' companies are ready for qualification' + (c.gloriaLate ? ' (' + c.gloriaLate + ' overdue)' : '') + '.'); }
+  if (c.resToday) L.push('', 'Websites researched today: ' + c.resToday + (c.queued ? ' · still waiting: ' + c.queued : ''));
+  if (c.ready.length) { act = true; L.push('@' + h.Gloria + ' new verified email contacts for: ' + c.ready.slice(0, 5).join(', ') + (c.ready.length > 5 ? ' and ' + (c.ready.length - 5) + ' more' : '') + '. See Research → Ready to contact.'); }
   if (c.web) { act = true; L.push('', '@' + h.Nae + ' ' + c.web + ' websites to confirm.'); }
   if (!act && !force) return 'nothing to report';
   if (!act) L.push('', 'Nothing needs anyone today. ✅');

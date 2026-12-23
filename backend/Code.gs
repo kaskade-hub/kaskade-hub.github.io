@@ -56,6 +56,19 @@ function doPost(e) {
   } catch (err) {
     return out_({ ok: false, error: 'bad request' });
   }
+  if (body.action === 'research_one') {
+    var me1 = auth_(body); if (!me1) return out_({ ok: false, error: 'unauthorised' });
+    if (['admin', 'max'].indexOf(me1.role) < 0) return out_({ ok: false, error: 'Admin or Max only' });
+    var st1 = sheet_('Store', STORE), rows1 = st1.getDataRange().getValues(), hit1 = -1;
+    for (var q1 = 1; q1 < rows1.length; q1++) if (rows1[q1][0] === 'lead:' + body.id) { hit1 = q1; break; }
+    if (hit1 < 0) return out_({ ok: false, error: 'Company not found' });
+    var v1 = safeParse_(rows1[hit1][1]); if (!v1 || !v1.domain) return out_({ ok: false, error: 'This company has no official website to research' });
+    v1.forceResearch = 1; delete v1.researchAttempt; delete v1.researchHangs; if (v1.researchStatus === 'unreachable' || v1.researchStatus === 'blocked') delete v1.researchStatus;
+    st1.getRange(hit1 + 1, 1, 1, 4).setValues([[rows1[hit1][0], JSON.stringify(v1), me1.name, Date.now()]]);
+    var rr1 = researchBatch_('Manual research (' + me1.name + ')', 1);
+    sheet_('Activity', ACTIVITY).appendRow([new Date(), me1.name, 'research', 'Researched ' + (v1.name || body.id) + ' now']);
+    return out_({ ok: true, result: rr1 });
+  }
   if (body.action === 'qstatus') { var q = qcfg_(); return out_({ ok: true, open: !!q.approved, reply: q.approved ? (q.reply || '') : '', privacy: q.approved ? (q.privacy || '') : '', googleClientId: PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '' }); }
   if (body.action === 'apply') { if (!qcfg_().approved) return out_({ ok: false, error: 'This questionnaire is not open yet.' }); return out_(apply_(body.form || {})); }
   const who = auth_(body);
@@ -552,6 +565,13 @@ function deepFacts_(text) {
 function researchGaps_(r) {
   var s = r.site || {}, g = [];
   if (!r.domain) return ['official website'];
+  var op = s.opp || {}, ct0 = (s.deep || {}).contacts || {};
+  if (r.entityType === 'platform' || r.integration === 'PLATFORM INTEGRATION CANDIDATE' || op.platform || op.b2b) { // platforms: different questions
+    if (!(ct0.emails || []).length && !ct0.form) g.push('partnerships contact');
+    if (!((s.platforms || []).length || /api|integration|docs/i.test(((s.deep || {}).pages || []).join(' ')))) g.push('integration / API details');
+    if (!op.network) g.push('number of operator clients');
+    return g;
+  }
   if (!(s.payments || []).length && !(s.crypto || []).length) g.push('payment methods');
   if (!(s.deep || {}).payout) g.push('payout / withdrawal times');
   if (!(s.licences || []).length && /operator|forex/i.test(r.category || '')) g.push('licence');
@@ -810,6 +830,7 @@ function rcfg_(k, d) { var v = Number(PropertiesService.getScriptProperties().ge
 var RESEARCH_DONE_ = { 'evidence': 1, 'no-evidence': 1, 'blocked': 1, 'unreachable': 1 };
 function researchDue_(v, now) {
   if (!v || !v.domain || v.file !== 'Live search' || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v.domain) || /linkedin\.com$/.test(v.domain)) return false;
+  if (v.forceResearch) return true;
   var st = v.researchStatus;
   if (!st) return !v.lastResearched || !!v.researchAttempt; // never researched, or an old run that hung
   if (st === 'temp-fail') return !v.nextResearch || Date.parse(v.nextResearch) <= now;
@@ -820,6 +841,7 @@ function researchDue_(v, now) {
 }
 function researchPri_(v) {
   var c = v.category || '', o = v.opp || {}, w = (v.site || {}).opp || {};
+  if (v.forceResearch) return -9;
   if (/Gloria Review|Research Qualified|Gloria Validated|Max Approval/.test(v.stage || '')) return -2; // Gloria's and Max's companies first
   if (v.hold) return -1;
   if (/operator|forex/i.test(c) || /igaming|forex/.test(v.preset || '')) return 0;        // 1. Tier A operators
@@ -880,7 +902,7 @@ function researchBatch_(trigger, n) {
         if (dp.licenceNo) r.evidence.push({ field: 'licence', claim: 'Website states ' + dp.licenceNo + ' (not yet checked against the regulator)', label: 'CREDIBLE', url: u0, date: today, source: 'website' }); }
       else { r.lastResearched = today; r.evidence.push({ field: 'website', claim: note, label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' }); }
       if (status === 'no-evidence') r.evidence.push({ field: 'website', claim: 'Website reachable, but it names no licences, payment methods, crypto or platforms', label: 'UNKNOWN', url: 'https://' + r.domain + '/', date: today, source: 'website' });
-      classify_(r); opportunity_(r); r.researchGaps = researchGaps_(r);
+      delete r.forceResearch; classify_(r); opportunity_(r); r.researchGaps = researchGaps_(r);
       stats[status]++; done++; save(t);
     };
   for (var s0 = 0; s0 < Math.min(todo.length, n) && Date.now() - t0 < budget; s0 += batch) {

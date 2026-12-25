@@ -870,8 +870,9 @@ function tgQuietDay_(when) {
 function telegramDailyCheck_() {
   var d = Utilities.formatDate(new Date(), 'Asia/Manila', 'yyyy-MM-dd'), hr = Number(Utilities.formatDate(new Date(), 'Asia/Manila', 'H'));
   var p = PropertiesService.getScriptProperties();
+  if (!storeGet_('sys:tgseen')) return telegramDigest_(false); // first run: record what exists now, silently
   if (hr !== TG_HOUR || p.getProperty('TG_LAST_DAY') === d) return 'not now';
-  if (tgQuietDay_(new Date())) return 'quiet day (UK weekend or holiday weeks)';
+  if (tgQuietDay_(new Date())) { if (!storeGet_('sys:tgseen')) telegramDigest_(false); return 'quiet day (UK weekend or holiday weeks)'; }
   p.setProperty('TG_LAST_DAY', d);
   return telegramDigest_(false);
 }

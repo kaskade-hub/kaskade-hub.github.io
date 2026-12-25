@@ -860,11 +860,18 @@ function telegramDigest_(force) {
   sheet_('Activity', ACTIVITY).appendRow([new Date(), 'System', 'notify', 'Telegram update ' + (res.ok ? 'sent (' + act + ' new items)' : 'failed: ' + (res.description || res.error))]);
   return res.ok ? 'sent' : (res.description || res.error);
 }
+/* No messages on UK (London) weekends or over Christmas / New Year (24 Dec – 2 Jan, London date).
+ * Nothing is lost: items stay 'new' and arrive on the next working day. */
+function tgQuietDay_(when) {
+  var wd = Utilities.formatDate(when, 'Europe/London', 'u'), md = Utilities.formatDate(when, 'Europe/London', 'MMdd');
+  return wd === '6' || wd === '7' || md >= '1224' || md <= '0102';
+}
 /** Called every hour by hourlyResearch: sends at most once a day, at 5 PM Manila. */
 function telegramDailyCheck_() {
   var d = Utilities.formatDate(new Date(), 'Asia/Manila', 'yyyy-MM-dd'), hr = Number(Utilities.formatDate(new Date(), 'Asia/Manila', 'H'));
   var p = PropertiesService.getScriptProperties();
   if (hr !== TG_HOUR || p.getProperty('TG_LAST_DAY') === d) return 'not now';
+  if (tgQuietDay_(new Date())) return 'quiet day (UK weekend or holiday weeks)';
   p.setProperty('TG_LAST_DAY', d);
   return telegramDigest_(false);
 }

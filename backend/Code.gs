@@ -133,6 +133,7 @@ function pull_(since) {
   const rows = sheet_('Store', STORE).getDataRange().getValues();
   const items = [];
   for (let i = 1; i < rows.length; i++) {
+    if (/^sys:/.test(rows[i][0])) continue;
     const at = Number(rows[i][3]);
     if (at > since) {
       let v = null;
@@ -788,7 +789,7 @@ function connectors_() {
 function norm_(s) { return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|llc|inc|plc|gmbh|s\.?a\.?|b\.?v\.?|corp(oration)?|holdings?|group|co)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); }
 function dom_(s) { return String(s || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#\s]/)[0]; }
 /** Triggers pass an event with triggerUid; a run started by hand from the editor doesn't, so it is labelled differently. */
-function dailyDiscovery(e) { runDiscovery_(e && e.triggerUid ? 'Daily schedule' : 'Editor run'); try { telegramDigest_(false); } catch (err) { console.error('telegram digest: ' + err); } }
+function dailyDiscovery(e) { runDiscovery_(e && e.triggerUid ? 'Daily schedule' : 'Editor run'); }
 /* ---------- Telegram team notifications (team group only; never merchants) ----------
  * Script properties: TELEGRAM_TOKEN (secret, set by Nae), TELEGRAM_CHAT_ID (found by telegramFindChat),
  * TELEGRAM_HANDLES (optional JSON, default {"Max":"Max_Bavar","Gloria":"Gigi_PH_23","Nae":"Nae_PH_23"}).
@@ -813,39 +814,60 @@ function telegramFindChat() {
 }
 function tgBizDays_(from) { var d = new Date(from), n = 0, now = new Date(); if (isNaN(d)) return 0; while (d < now) { d.setDate(d.getDate() + 1); var w = d.getDay(); if (w && w !== 6 && d <= now) n++; } return n; }
 /** Builds the daily message. force=true sends even when nobody needs to act (used by telegramTest). */
+var HUB_URL = 'https://kaskade-hub.github.io/';
+var TG_HOUR = 17; // 5 PM Manila
+/* What each person needs to act on, per company. Used to tell only what is NEW since the last message. */
+function tgBuckets_(v) {
+  var b = [], st = v.stage || '';
+  if (v.listType || v.historical || /Suppressed|Rejected/.test(st)) return b;
+  if (v.hold && v.hold.queue === 'Source Validation') b.push('max-validate');
+  else if (st === 'Gloria Validated' || st === 'Max Approval') b.push('max-approve');
+  else if (st === 'Gloria Review' || st === 'Research Qualified') b.push('gloria-qualify');
+  if (v.recovery && v.recovery.status === 'review') b.push('nae-website');
+  var ck = ((v.site || {}).deep || {}).contacts || {};
+  if (!v.hold && (ck.emailChecks || []).some(function (x) { return x.status === 'ok'; })) b.push('gloria-contact');
+  return b;
+}
+function tgLink_(v) { return HUB_URL + '#lead/' + v.id; }
+/** Sends one message listing only what is new since the last message. Silent when nothing is new.
+ * force=true (telegramTest) sends even when nothing is new. The first run only records the current state. */
 function telegramDigest_(force) {
   var t = tgProps_(); if (!t.token || !t.chat) return 'not configured';
-  var rows = sheet_('Store', STORE).getDataRange().getValues(), dayAgo = Date.now() - 26 * 3600e3;
-  var c = { fresh: 0, held: 0, gloria: 0, gloriaLate: 0, max: 0, maxLate: 0, web: 0, supRev: 0, resToday: 0, queued: 0, ready: [] }, today0 = new Date().toISOString().slice(0, 10);
+  var rows = sheet_('Store', STORE).getDataRange().getValues(), seen = storeGet_('sys:tgseen'), first = !seen; seen = seen || {};
+  var now = {}, fresh = { 'max-validate': [], 'max-approve': [], 'gloria-qualify': [], 'gloria-contact': [], 'nae-website': [], found: [] };
   for (var i = 1; i < rows.length; i++) {
-    if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || v.listType || v.historical) continue;
-    if (v.added && Date.parse(v.added) > dayAgo) c.fresh++;
-    if (v.domain && v.lastChecked === today0 && !v.hold) c.resToday++;
-    if (v.domain && !v.lastChecked && !v.suppression) c.queued++;
-    var ck = ((v.site || {}).deep || {}).contacts || {};
-    if (v.lastChecked === today0 && (ck.emailChecks || []).some(function (x) { return x.status === 'ok'; }) && !v.hold && !/Suppressed|Rejected/.test(v.stage || '')) c.ready.push(v.name || v.domain);
-    var st = v.stage || '', last = (v.stages || []).filter(function (x) { return x.stage === st; }).pop(), age = tgBizDays_((last && last.at) || v.added);
-    if (v.hold && v.hold.queue === 'Source Validation') { c.held++; continue; }
-    if (st === 'Gloria Review' || st === 'Research Qualified') { c.gloria++; if (age > 2) c.gloriaLate++; }
-    if (st === 'Gloria Validated' || st === 'Max Approval') { c.max++; if (age > 3) c.maxLate++; }
-    if (v.recovery && v.recovery.status === 'review') c.web++;
-    if (v.suppression && v.suppression.review) c.supRev++;
+    if (!/^lead:/.test(rows[i][0])) continue; var v = safeParse_(rows[i][1]); if (!v || v.id == null) continue;
+    var bk = tgBuckets_(v), old = seen[v.id];
+    now[v.id] = bk;
+    if (first) continue;
+    if (old === undefined) { if (!v.listType && !v.historical && !/Suppressed|Rejected/.test(v.stage || '')) fresh.found.push(v); }
+    bk.forEach(function (k) { if (!old || old.indexOf(k) < 0) fresh[k].push(v); });
   }
-  var h = t.handles, L = ['🔎 Kaskade daily update', 'New companies found today: ' + c.fresh];
-  var maxN = c.held + c.max + c.supRev, act = false;
-  if (maxN) { act = true; L.push('', '@' + h.Max + ' you have ' + maxN + ' to review:' + (c.held ? '\n• ' + c.held + ' in Source Validation' : '') + (c.max ? '\n• ' + c.max + ' waiting for your approval' + (c.maxLate ? ' (' + c.maxLate + ' overdue)' : '') : '') + (c.supRev ? '\n• ' + c.supRev + ' possible do-not-contact matches' : '')); }
-  if (c.gloria) { act = true; L.push('', '@' + h.Gloria + ' ' + c.gloria + ' companies are ready for qualification' + (c.gloriaLate ? ' (' + c.gloriaLate + ' overdue)' : '') + '.'); }
-  if (c.resToday) L.push('', 'Websites researched today: ' + c.resToday + (c.queued ? ' · still waiting: ' + c.queued : ''));
-  if (c.ready.length) { act = true; L.push('@' + h.Gloria + ' new verified email contacts for: ' + c.ready.slice(0, 5).join(', ') + (c.ready.length > 5 ? ' and ' + (c.ready.length - 5) + ' more' : '') + '. See Research → Ready to contact.'); }
-  if (c.web) { act = true; L.push('', '@' + h.Nae + ' ' + c.web + ' websites to confirm.'); }
-  if (!act && !force) return 'nothing to report';
-  if (!act) L.push('', 'Nothing needs anyone today. ✅');
-  L.push('', 'Open the hub: https://kaskade-hub.github.io');
-  var res = tgSend_(L.join('\n'));
-  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'System', 'notify', 'Telegram daily update ' + (res.ok ? 'sent' : 'failed: ' + (res.description || res.error))]);
+  setStore_('sys:tgseen', now, 'System');
+  if (first && !force) return 'first run: state recorded, nothing sent';
+  var h = t.handles, L = [], list = function (arr) { return arr.slice(0, 8).map(function (v) { return '• ' + (v.name || v.domain || ('#' + v.id)) + '\n  ' + tgLink_(v); }).join('\n') + (arr.length > 8 ? '\n• …and ' + (arr.length - 8) + ' more in the hub' : ''); };
+  var maxV = fresh['max-validate'], maxA = fresh['max-approve'];
+  if (maxV.length) L.push('@' + h.Max + ' new to check in Source Validation (' + maxV.length + '):\n' + list(maxV));
+  if (maxA.length) L.push('@' + h.Max + ' new waiting for your approval (' + maxA.length + '):\n' + list(maxA));
+  if (fresh['gloria-qualify'].length) L.push('@' + h.Gloria + ' new companies to qualify (' + fresh['gloria-qualify'].length + '):\n' + list(fresh['gloria-qualify']));
+  if (fresh['gloria-contact'].length) L.push('@' + h.Gloria + ' new verified email contacts (' + fresh['gloria-contact'].length + '):\n' + list(fresh['gloria-contact']));
+  if (fresh['nae-website'].length) L.push('@' + h.Nae + ' new websites to confirm (' + fresh['nae-website'].length + '):\n' + list(fresh['nae-website']));
+  if (fresh.found.length) L.push('New companies found: ' + fresh.found.length + ' (no action needed until they are researched).');
+  var act = maxV.length + maxA.length + fresh['gloria-qualify'].length + fresh['gloria-contact'].length + fresh['nae-website'].length;
+  if (!act && !force) return 'nothing new';
+  var msg = '🔎 Kaskade update · new since last message\n\n' + (L.length ? L.join('\n\n') : 'Nothing new. ✅') + '\n\nOpen the hub: ' + HUB_URL;
+  var res = tgSend_(msg);
+  sheet_('Activity', ACTIVITY).appendRow([new Date(), 'System', 'notify', 'Telegram update ' + (res.ok ? 'sent (' + act + ' new items)' : 'failed: ' + (res.description || res.error))]);
   return res.ok ? 'sent' : (res.description || res.error);
 }
-/** Editor: find the group (if needed) and send a test digest now. */
+/** Called every hour by hourlyResearch: sends at most once a day, at 5 PM Manila. */
+function telegramDailyCheck_() {
+  var d = Utilities.formatDate(new Date(), 'Asia/Manila', 'yyyy-MM-dd'), hr = Number(Utilities.formatDate(new Date(), 'Asia/Manila', 'H'));
+  var p = PropertiesService.getScriptProperties();
+  if (hr !== TG_HOUR || p.getProperty('TG_LAST_DAY') === d) return 'not now';
+  p.setProperty('TG_LAST_DAY', d);
+  return telegramDigest_(false);
+}
 function telegramTest() { if (!tgProps_().chat) telegramFindChat(); var r = telegramDigest_(true); Logger.log(r); return r; }
 function installDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyDiscovery' || t.getHandlerFunction() === 'hourlyResearch') ScriptApp.deleteTrigger(t); });
@@ -984,7 +1006,7 @@ function researchBatch_(trigger, n) {
     stats.blocked + stats.unreachable, stats.unchanged, 'evidence ' + stats.evidence + ', no evidence ' + stats['no-evidence'] + ', blocked ' + stats.blocked + ', unreachable ' + stats.unreachable + ', retry later ' + stats['temp-fail'] + ', unchanged ' + stats.unchanged, secs]);
   return { ok: true, researched: stats.evidence + stats['no-evidence'], failed: stats.blocked + stats.unreachable + stats['temp-fail'], stats: stats, remaining: Math.max(0, todo.length - done), seconds: secs };
 }
-function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 10)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
+function hourlyResearch(e) { var tg = e && e.triggerUid ? 'Hourly research' : 'Editor run'; try { if (e && e.triggerUid) telegramDailyCheck_(); } catch (x0) { console.error('telegram: ' + x0); } researchBatch_(tg, rcfg_('RESEARCH_PER_RUN', 10)); try { openValidation_().forEach(function (b) { sourceValidationRun_(b, 90, 'SYSTEM (' + tg + ')'); }); } catch (x) {} if (PropertiesService.getScriptProperties().getProperty('RECOVERY_UNATTENDED') === 'on') recoverWebsites_(tg + ' · recovery', rcfg_('RECOVERY_PER_RUN', 15)); }
 
 /* ---- Category classification (reviewable). An industry code alone never makes a software company a gaming merchant. ---- */
 var SIC_CAT_ = { '92000': ['Gaming operator (gambling/betting)', 'High'], '66120': ['Forex / securities dealer', 'High'], '58210': ['Game developer / publisher', 'High'],
